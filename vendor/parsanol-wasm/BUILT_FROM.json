@@ -1,11 +1,11 @@
 {
   "repository": "https://github.com/parsanol/parsanol-rs",
   "upstream_base": "0985ab5a647a87f347da51529ea4ee47adbf9324",
-  "source_commit": "f33fa4f07fbd0f1437eee7896c6057ffe38a4e8f",
-  "built_source_commit": "f33fa4f07fbd0f1437eee7896c6057ffe38a4e8f",
-  "source_tree": "3f11d574f71209d67ca704cb81fb8e2717f9c443",
+  "source_commit": "4cd05c800afce1599673cf2cfd70511f557e3b90",
+  "built_source_commit": "4cd05c800afce1599673cf2cfd70511f557e3b90",
+  "source_tree": "82233bf598f6801eeb3be80637a6f0f6a0826b39",
   "built_source_tree_equal": true,
-  "crate_version": "1.5.30",
+  "crate_version": "1.5.31",
   "unreleased_candidate": false,
   "target": "nodejs",
   "profile": "release",
@@ -17,13 +17,13 @@
     "wasm_vm_atom_calls": 1024
   },
   "lockfile": "scripts/wasm-build/Cargo.lock",
-  "lockfile_sha256": "7c5001266e6449c44e996ce316e328bd87569327185be31dd276bf5f94a50de7",
+  "lockfile_sha256": "921f25112720e0f2d158e47dd4c7ddcacc1036ec88302c2cf9c74b1fce6e992c",
   "files": {
-    "parsanol_bg.wasm": "feafdd9f48033045e1f878418139e2b08b2dc9d8d609d27fda63ccd15ea614fa",
+    "parsanol_bg.wasm": "c8097ad707c0f45330f56f7daf8db25835cb583d981a379123b571836fe51a81",
     "parsanol.d.ts": "6ab38f3e1b965e02ed5f5c2c325a9c053e01a5ebab81d7edc47bae310d5af7c9",
     "LICENSE": "47f4778bc0bfbeb3614d173dd1ec09ddd8cab994039193e2d3de2edcd7886c7e",
     "parsanol.cjs": "3d648a22e5490babba584ea069ea3dfc72f853358494daedacaa16a12e145eba",
-    "parsanol_bg.wasm.d.ts": "ef01436ac5df8b968090772ddc88b1f434084b7c7efb712794323d886a484804"
+    "parsanol_bg.wasm.d.ts": "628aeab600cac0fffb121c2d8d9133376e04cf13726e8d366ca4687c4a22aad7"
   },
   "shape_json_max_depth": 512
 }
