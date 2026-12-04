@@ -1,25 +1,25 @@
 {
   "package": "@parsanol/wasm",
-  "version": "1.5.40",
-  "crate_version": "1.5.40",
+  "version": "1.5.41",
+  "crate_version": "1.5.41",
   "target": "web",
   "repository": "https://github.com/parsanol/parsanol-rs",
-  "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.5.40.tgz",
-  "integrity": "sha512-7Fl9Ics/1bUfbnZSciHkviUGEDpsDBZ+9Dr/DwaEyG+VD7mlDJ7dscQPaZPnC8+KflMCIWH3MgpYH1Tj89uT4Q==",
-  "tarball_sha256": "82940eb95f776e8dbb5289d08f61a5a069a42ca24080a9f8e79a42a0f4abef65",
+  "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.5.41.tgz",
+  "integrity": "sha512-r9QFhqxJA0fmu4+JLV0SqFVR8M5YoXypo51EHGiKuP+aEm28Lvsej7VDNHhSisaHlsD6gULvAjgyWL62SBen3A==",
+  "tarball_sha256": "52fde7077a895c5aaa674d7af60b2091338ae6239a22fd1ea82c1ed023ca0545",
   "files": {
-    "parsanol_bg.wasm": "80a1336078badb929d3bbf5a4819aab1e1c22a475aaf388eabec27828ed7ba2c",
+    "parsanol_bg.wasm": "de0973aa9daa7a21fcb5f5a45e1b7f91dac8c00cf53148d5623ce9d77923bf95",
     "parsanol.d.ts": "f8450dc8517b2840cf018256bf2ff1eda3beb8ce9044866ccdd0dbca373c9482",
     "LICENSE": "47f4778bc0bfbeb3614d173dd1ec09ddd8cab994039193e2d3de2edcd7886c7e",
     "parsanol.js": "32f1dec81b386a00db016bea5816a7de8bc7f1ae9fe0f48c59570311cf931e61",
     "parsanol_bg.wasm.d.ts": "dcf2611c78d08285a7a3982778e38cda906181bca6662b9e0863f572ad4e179d",
     "README.md": "577c2d75ac98c331379a50698624b68c773eb4603648108f80f4399fde33d339"
   },
-  "source_commit": "215fcf79c7fb3c6d449165693907ab7d189ed47e",
-  "lockfile_sha256": "37c0627eb5143ff755062b6c325160422f7ef7ab1bdbc0fd638a2aca48c3155d",
+  "source_commit": "42cf67afa64b26bf8eb6da16fe47b6a8a62f47f9",
+  "built_source_commit": "42cf67afa64b26bf8eb6da16fe47b6a8a62f47f9",
+  "source_tree": "cbd63785cdcf8ae7b58177ace7f1aac0b9ef4383",
   "upstream_base": "0985ab5a647a87f347da51529ea4ee47adbf9324",
-  "source_tree": "1b198bfccedec9b382c9ca07824b5dd45ebaeedf",
   "unreleased_candidate": false,
-  "built_source_commit": "215fcf79c7fb3c6d449165693907ab7d189ed47e",
-  "built_source_tree_equal": true
+  "built_source_tree_equal": true,
+  "lockfile_sha256": "f4eebdee223417e5db09d80a16bf90ad1b519c53785e3e6a2f39ecf0e3a17fb4"
 }
