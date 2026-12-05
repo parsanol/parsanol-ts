@@ -232,10 +232,14 @@ export interface InitOutput {
     readonly parsanol_mask_open: (a: number, b: number, c: number) => number;
     readonly parsanol_mask_step: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly parsanol_parg_error: (a: number, b: number) => number;
+    readonly parsanol_parg_error_prepared: (a: number, b: number) => number;
     readonly parsanol_parg_export: (a: number, b: number, c: number) => number;
     readonly parsanol_parg_free: (a: number) => void;
     readonly parsanol_parg_generate: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_grammar_free: (a: number) => void;
+    readonly parsanol_parg_grammar_prepare: (a: number) => number;
     readonly parsanol_parg_parse: (a: number, b: number) => number;
+    readonly parsanol_parg_parse_prepared: (a: number, b: number) => number;
     readonly parsanol_parg_parse_recovering: (a: number, b: number, c: number) => number;
     readonly parsanol_parg_parse_with_compatibility: (a: number, b: number, c: number, d: number) => number;
     readonly parsanol_parg_parse_with_reporter: (a: number, b: number, c: number, d: number, e: number) => number;
