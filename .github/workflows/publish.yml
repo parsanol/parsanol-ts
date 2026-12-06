@@ -28,7 +28,12 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
       - run: npm install
       - run: npm run build
+      # `--tag latest` is explicit on purpose: the package's version is the
+      # engine's with the runtime revision folded into the patch digit
+      # (engine 1.6.0 -> 1.6.0), and npm refuses to move `latest` onto a
+      # number below a previously published one unless the tag is named
+      # (the pre-scheme 1.6.1 sits above 1.6.0; same artifacts).
       - name: Publish with provenance
-        run: npm publish --access public --provenance
+        run: npm publish --access public --provenance --tag latest
         env:
           NODE_AUTH_TOKEN: "" # explicit: trusted publishing only, no token
