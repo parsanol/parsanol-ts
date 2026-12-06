@@ -1,24 +1,24 @@
 {
   "package": "@parsanol/wasm",
-  "version": "1.6.0",
-  "crate_version": "1.6.0",
+  "version": "1.6.10",
+  "crate_version": "1.6.1",
   "target": "web",
   "repository": "https://github.com/parsanol/parsanol-rs",
-  "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.6.0.tgz",
-  "integrity": "sha512-AyasdamhRSG6qbx8Nozm6SCnLrN+vkyNU/NSpp3x7EO4Tw0acxnQubOofnUZ4VeS85rDyEAl+esqCj0/p6W5LA==",
-  "tarball_sha256": "c7c3c0df36c095fb2ba11f59156e91876447ad8ed305af211f246333b0ebee77",
+  "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.6.10.tgz",
+  "integrity": "sha512-hSAvPd0sbaY8+eMVaCbbcgJXQe2npfnlUR/s2BjB5YEKqfeGn6yLcUZrVV7hV/TApDsntLorugc9gNTPE7g/9Q==",
+  "tarball_sha256": "0e9ae8142067266b69368a0167b546f09533290eaa23f017758d3a0e6e20da20",
   "files": {
-    "parsanol_bg.wasm": "1e30e6f5f94fc4320caab5586d2cdd9932867bb9b3585bff5ea295fd76280dc6",
+    "parsanol_bg.wasm": "ca0cd6199c8c736335acc859f3caf60fe1a0de634d74557801a8a05268e6ebed",
     "parsanol.d.ts": "8d0754c1f05f1fe91060f850a79d6a32f1e38029dc732a5578da73a1eb78143c",
     "LICENSE": "47f4778bc0bfbeb3614d173dd1ec09ddd8cab994039193e2d3de2edcd7886c7e",
     "parsanol.js": "32f1dec81b386a00db016bea5816a7de8bc7f1ae9fe0f48c59570311cf931e61",
     "parsanol_bg.wasm.d.ts": "96546cf9db735ad4ade7b32627c79e88b710fe4e03607febd402ebc8f3364662",
     "README.md": "577c2d75ac98c331379a50698624b68c773eb4603648108f80f4399fde33d339"
   },
-  "source_commit": "cd6e2f25f3591ef19443e71e7fbb47e98848f47d",
-  "built_source_commit": "cd6e2f25f3591ef19443e71e7fbb47e98848f47d",
-  "source_tree": "21aec18b16c3d16e1c52897c4a3e802b905a3062",
+  "source_commit": "872816845f6fd26ed0c771b932363e599485044d",
+  "built_source_commit": "872816845f6fd26ed0c771b932363e599485044d",
+  "source_tree": "823ecf95d654b97722cd03745df8ff035841c716",
   "unreleased_candidate": false,
   "built_source_tree_equal": true,
-  "lockfile_sha256": "6cdfe2d4d3f6b3e16b58027e8a8c855ceba4e1e8fe1bc7627c0b35c64193c15c"
+  "lockfile_sha256": "7871f7dcae2200dff43313b9cab06997ea7238e4ab09708735ed25c74425ca1d"
 }
