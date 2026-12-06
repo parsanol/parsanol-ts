@@ -1,13 +1,59 @@
 // Shared artifact/runtime behavior; engine loading and host I/O live in entries.
 export interface WasmModule {
-  // The generated bindings own the concrete WASM class type.
+  // The generated bindings own the concrete WASM class type: the
+  // constructor takes JSON text. The packed-artifact members (format v2,
+  // engine >= 1.7.0) are optional -- an older engine keeps every JSON
+  // path, and the packed entry points say so when they are missing.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  PargArtifactJs: new (artifactJson: string) => any;
+  PargArtifactJs: {
+    new (artifactJson: string): any;
+    fromBytes?(bytes: Uint8Array): any;
+  };
   compileSource: (source: string) => string;
+  /** A JSON artifact verified by the engine's own load, then packed. */
+  readonly packArtifact?: (artifactJson: string) => Uint8Array;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PargArtifactJs = any;
+
+/** The packed artifact's magic (format v2): the ASCII bytes `PARGBIN1`. */
+export const PACKED_MAGIC = Uint8Array.from([0x50, 0x41, 0x52, 0x47, 0x42, 0x49, 0x4e, 0x31]);
+
+/** Whether `data` opens as a packed artifact (format v2). */
+export function isPackedArtifact(data: Uint8Array): boolean {
+  if (data.length < PACKED_MAGIC.length) return false;
+  for (let index = 0; index < PACKED_MAGIC.length; index++) {
+    if (data[index] !== PACKED_MAGIC[index]) return false;
+  }
+  return true;
+}
+
+/** An artifact's source: the JSON text, or the packed bytes the engine
+ * verifies with one digest (format v2). */
+export type ArtifactSource = string | Uint8Array;
+
+const PACKED_ABI_MISSING =
+  "the loaded engine predates the packed artifact ABI (parsanol >= 1.7.0)";
+
+function loadArtifact(module: WasmModule, source: ArtifactSource): PargArtifactJs {
+  if (typeof source === "string") return new module.PargArtifactJs(source);
+  const fromBytes = module.PargArtifactJs.fromBytes;
+  if (typeof fromBytes !== "function") throw new Error(PACKED_ABI_MISSING);
+  return fromBytes.call(module.PargArtifactJs, source);
+}
+
+/** Whether the engine carries the packed-artifact ABI (format v2). */
+export function packedAvailable(module: WasmModule): boolean {
+  return typeof module.PargArtifactJs.fromBytes === "function"
+    && typeof module.packArtifact === "function";
+}
+
+export function packedArtifactOf(module: WasmModule): (artifactJson: string) => Uint8Array {
+  const pack = module.packArtifact;
+  if (typeof pack !== "function") throw new Error(PACKED_ABI_MISSING);
+  return pack.bind(module);
+}
 
 /** A native rule-recursion resource guard, distinct from syntax refusal. */
 export class RecursionLimitExceeded extends Error {
@@ -71,8 +117,10 @@ export interface EntrySchema {
 export type Schema = Record<string, EntrySchema>;
 
 /**
- * A loaded, checksum-verified PG artifact with its schema.
- * Construction throws when the checksum does not verify.
+ * A loaded, checksum-verified PG artifact with its schema: the JSON
+ * text, or the same artifact packed (format v2, engine >= 1.7.0).
+ * Construction throws when the checksum -- the canonical one, or the
+ * digest over the packed bytes -- does not verify.
  */
 export class PargRuntimeCore {
   /** The native artifact handle. Replaced after an engine trap, when the
@@ -98,9 +146,13 @@ export class PargRuntimeCore {
    * baked before the field existed (parsanol >= 1.3.117 / rs 0.19.14). */
   readonly semanticsHash: string | null;
 
+  /** The envelope as loaded. On a packed load it is the SMALL envelope:
+   * every member but the entries' grammar bodies, which decode on
+   * first use (`wholeEnvelope()` materializes the tree). */
   readonly envelope: Record<string, unknown>;
 
-  private readonly artifactJson: string;
+  private whole: Record<string, unknown> | null = null;
+  private readonly artifactSource: ArtifactSource;
   private readonly engine: () => WasmModule;
   private readonly resetEngine: ((engine: WasmModule) => void) | undefined;
   private module: WasmModule;
@@ -108,12 +160,26 @@ export class PargRuntimeCore {
   /** `resetEngine` drops a trapped engine so the next `engine()` call
    * instantiates a fresh one; entries without it keep the old behavior. */
   constructor(
-    artifactJson: string,
+    source: ArtifactSource,
     entry: string | undefined,
     engine: () => WasmModule,
     resetEngine?: (engine: WasmModule) => void,
   ) {
-    const parsed = JSON.parse(artifactJson) as Record<string, unknown>;
+    const packed = typeof source !== "string";
+    if (packed && !isPackedArtifact(source)) {
+      throw new Error(
+        "not a packed artifact: the bytes do not open with the PARGBIN1 magic " +
+          "(JSON text loads through new PargRuntime(text))",
+      );
+    }
+    this.artifactSource = source;
+    this.engine = engine;
+    this.resetEngine = resetEngine;
+    this.module = engine();
+    this.artifact = loadArtifact(this.module, source);
+    const parsed = JSON.parse(
+      packed ? (this.artifact.smallEnvelopeJson() as string) : source,
+    ) as Record<string, unknown>;
     this.envelope = parsed;
     // Dynamic artifacts (parsanol-ruby#129 runtime state / custom atoms)
     // carry Ruby closures; their grammars deserialize portably but parse
@@ -126,11 +192,6 @@ export class PargRuntimeCore {
           "only on a Ruby runtime (parsanol-ruby#129)",
       );
     }
-    this.artifactJson = artifactJson;
-    this.engine = engine;
-    this.resetEngine = resetEngine;
-    this.module = engine();
-    this.artifact = new this.module.PargArtifactJs(artifactJson);
     this.schema = JSON.parse(this.artifact.schema()) as Schema;
     this.renderSpec =
       (parsed["render"] as Record<string, RenderSegment[]>) ?? {};
@@ -148,6 +209,30 @@ export class PargRuntimeCore {
    * new engine family; same-shape artifacts parse identically forever. */
   get shape(): string | null {
     return (this.envelope["shape"] as string | undefined) ?? null;
+  }
+
+  /** Whether this runtime was loaded from packed bytes (format v2). */
+  get isPacked(): boolean {
+    return typeof this.artifactSource !== "string";
+  }
+
+  /** The artifact as packed bytes (format v2). A packed load answers with
+   * the bytes it came from; a JSON load packs the text it was loaded from
+   * -- the engine verifies it with its own JSON load first. Deterministic:
+   * the same artifact, the same bytes. */
+  toBytes(): Uint8Array {
+    return typeof this.artifactSource === "string"
+      ? packedArtifactOf(this.engine())(this.artifactSource)
+      : this.artifactSource;
+  }
+
+  /** The whole envelope. On a JSON load this is `envelope`; on a packed
+   * load every entry's grammar body decodes here, once. */
+  wholeEnvelope(): Record<string, unknown> {
+    if (this.whole === null) {
+      this.whole = JSON.parse(this.native(artifact => artifact.envelopeJson())) as Record<string, unknown>;
+    }
+    return this.whole;
   }
 
   /** Run one native call. After an engine trap the entry drops the trapped
@@ -171,7 +256,7 @@ export class PargRuntimeCore {
    * the dropped instance and is not freed through it. */
   private rebind(): void {
     const module = this.engine();
-    this.artifact = new module.PargArtifactJs(this.artifactJson);
+    this.artifact = loadArtifact(module, this.artifactSource);
     this.module = module;
   }
 
