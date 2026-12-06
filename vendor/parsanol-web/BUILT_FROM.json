@@ -1,24 +1,24 @@
 {
   "package": "@parsanol/wasm",
-  "version": "1.6.10",
-  "crate_version": "1.6.1",
+  "version": "1.6.20",
+  "crate_version": "1.6.2",
   "target": "web",
   "repository": "https://github.com/parsanol/parsanol-rs",
-  "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.6.10.tgz",
-  "integrity": "sha512-hSAvPd0sbaY8+eMVaCbbcgJXQe2npfnlUR/s2BjB5YEKqfeGn6yLcUZrVV7hV/TApDsntLorugc9gNTPE7g/9Q==",
-  "tarball_sha256": "0e9ae8142067266b69368a0167b546f09533290eaa23f017758d3a0e6e20da20",
+  "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.6.20.tgz",
+  "integrity": "sha512-SOmYanPet0/DcSpjrGRqmSnHizl2mrmpr+BmDtc1BNQZw7lxyHYUKTKsc0HRN/HGOKFzEi7RXc4e7stv4nIqJA==",
+  "tarball_sha256": "9d1a7b2995fbd21738f1622893aa49f6f313992e4773bd63f008af1512ab6178",
   "files": {
-    "parsanol_bg.wasm": "ca0cd6199c8c736335acc859f3caf60fe1a0de634d74557801a8a05268e6ebed",
+    "parsanol_bg.wasm": "fb57c608cac225199cbb7ebf74397093cea46831842956757bbd402116a3fd0c",
     "parsanol.d.ts": "8d0754c1f05f1fe91060f850a79d6a32f1e38029dc732a5578da73a1eb78143c",
     "LICENSE": "47f4778bc0bfbeb3614d173dd1ec09ddd8cab994039193e2d3de2edcd7886c7e",
     "parsanol.js": "32f1dec81b386a00db016bea5816a7de8bc7f1ae9fe0f48c59570311cf931e61",
     "parsanol_bg.wasm.d.ts": "96546cf9db735ad4ade7b32627c79e88b710fe4e03607febd402ebc8f3364662",
     "README.md": "577c2d75ac98c331379a50698624b68c773eb4603648108f80f4399fde33d339"
   },
-  "source_commit": "872816845f6fd26ed0c771b932363e599485044d",
-  "built_source_commit": "872816845f6fd26ed0c771b932363e599485044d",
-  "source_tree": "823ecf95d654b97722cd03745df8ff035841c716",
+  "source_commit": "8a198daf8832cd19fd17c448e5f2f4352a3716d9",
+  "built_source_commit": "8a198daf8832cd19fd17c448e5f2f4352a3716d9",
+  "source_tree": "b3cce5d5427af92db1b70a1bd53762da3259d3fd",
   "unreleased_candidate": false,
   "built_source_tree_equal": true,
-  "lockfile_sha256": "7871f7dcae2200dff43313b9cab06997ea7238e4ab09708735ed25c74425ca1d"
+  "lockfile_sha256": "f7806c36f9b83c8ae41e5d3ba31efc7fd14843a40b005320555f9f4f0fab6d75"
 }
