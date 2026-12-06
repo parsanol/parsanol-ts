@@ -31,6 +31,43 @@ const text = rt.renderString("ISO 5537:2025");    // F6 render
 
 Construction throws unless the artifact's embedded checksum verifies.
 
+### Packed artifacts (format v2, engine >= 1.7.0)
+
+The JSON artifact is the source of truth; the engine also carries the same
+artifact as bytes. One digest over the file verifies it, the load decodes
+only the small envelope, and an entry's grammar decodes at that entry's
+first parse -- on the largest real artifact (364 KB) the load drops from
+4.44 ms to 0.32 ms. Every read is the JSON load's.
+
+```ts
+import { PargRuntime } from "parsanol";
+import { readFileSync } from "node:fs";
+
+// Produce: the engine verifies the JSON artifact with its own JSON load,
+// then packs it. Deterministic -- the same artifact, the same bytes.
+const bytes = PargRuntime.pack(readFileSync("iso.json", "utf8"));
+
+const rt = new PargRuntime(bytes);              // the digest over the bytes verifies it
+rt.isPacked;                                    // true
+rt.toBytes();                                   // the bytes it came from
+
+// Or let the file decide: fromFile loads whichever format it is.
+const fromFile = PargRuntime.fromFile("iso.pack");            // or iso.json
+const named = PargRuntime.loadPacked("iso", undefined, dir);  // <dir>/iso.pack
+```
+
+- Only an artifact that passed the engine's JSON verification is ever
+  packed, so a packed file's provenance is its JSON's: `sourceHash`,
+  `compilerVersion`, `shape` and the canonical checksum read as before.
+- `rt.envelope` on a packed load is the **small envelope** -- every member
+  but the entries' grammar bodies. `rt.wholeEnvelope()` materializes the
+  whole tree once.
+- `PargRuntime.packedAvailable()` says whether the vendored engine carries
+  the packed ABI; an older engine keeps every JSON path.
+
+The format, the C ABI and the measurement:
+[parsanol-rs: docs/PACKED-ARTIFACTS.md](https://github.com/parsanol/parsanol-rs/blob/main/docs/PACKED-ARTIFACTS.md).
+
 ## Provenance
 
 Every artifact embeds its provenance; the runtime exposes and verifies
@@ -116,6 +153,10 @@ const parser = new PargRuntime(artifactJson);
 ```
 
 Build scripts can locate the same file with `require.resolve("parsanol/wasm")`.
+
+The browser entry takes packed artifacts too: `new PargRuntime(bytes)`,
+`PargRuntime.pack(json)` and a `fromURL` that loads whichever format the
+response holds.
 
 The browser entry has HTTP `fromURL` instead of Node filesystem helpers. Its
 `compiledFrom(source)` uses asynchronous WebCrypto: `await` its result. The

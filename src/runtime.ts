@@ -71,14 +71,31 @@ function resetWasm(engine: WasmModule): void {
 }
 
 
-import { PargRuntimeCore, isEngineTrap, type WasmModule } from "./runtime-core.js";
+import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, type ArtifactSource, type WasmModule } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 export type { FieldRequirement, EntrySchema, Schema, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
 
 /** Node entry: preserves synchronous WASM initialization and filesystem helpers. */
 export class PargRuntime extends PargRuntimeCore {
-  constructor(artifactJson: string, entry?: string) {
-    super(artifactJson, entry, wasm, resetWasm);
+  /** `source` is the artifact's JSON text, or its packed bytes (format
+   * v2, engine >= 1.7.0): one digest over the bytes verifies it, and an
+   * entry's grammar decodes at that entry's first parse. Every read is
+   * the JSON load's. */
+  constructor(source: ArtifactSource, entry?: string) {
+    super(source, entry, wasm, resetWasm);
+  }
+
+  /** The same artifact as bytes (format v2): the engine verifies this
+   * JSON artifact with its own JSON load, then packs it. Deterministic.
+   * `new PargRuntime(bytes)` loads it; `fromFile` loads either format. */
+  static pack(artifactJson: string): Uint8Array {
+    return packedArtifactOf(wasm())(artifactJson);
+  }
+
+  /** Whether the vendored engine carries the packed-artifact ABI
+   * (format v2, parsanol >= 1.7.0). */
+  static packedAvailable(): boolean {
+    return packedAvailable(wasm());
   }
 
   /** True when this artifact was compiled from `source` (the current .parg
@@ -89,9 +106,12 @@ export class PargRuntime extends PargRuntimeCore {
     return this.sourceHash === createHash("sha256").update(source).digest("hex");
   }
 
-  /** Load an artifact JSON file and verify its checksum. */
+  /** Load an artifact file and verify it: a packed artifact (it opens
+   * with the `PARGBIN1` magic) loads from its bytes, anything else is
+   * JSON text. */
   static fromFile(path: string, entry?: string): PargRuntime {
-    return new PargRuntime(readFileSync(path, "utf8"), entry);
+    const data = readFileSync(path);
+    return new PargRuntime(isPackedArtifact(data) ? data : data.toString("utf8"), entry);
   }
 
   /** The artifacts directory: PARG_ARTIFACT_DIR when set. */
@@ -106,6 +126,17 @@ export class PargRuntime extends PargRuntimeCore {
       throw new Error("no artifacts directory: set PARG_ARTIFACT_DIR or pass dir");
     }
     return PargRuntime.fromFile(join(base, `${grammar}.json`), entry);
+  }
+
+  /** Load `<dir>/<grammar>.pack`: the packed artifact a bake emits
+   * beside the `.json` (same envelope, same checksum; the load decodes
+   * only the small envelope). Throws when no artifacts dir is set. */
+  static loadPacked(grammar: string, entry?: string, dir?: string): PargRuntime {
+    const base = dir ?? PargRuntime.artifactsDir();
+    if (!base) {
+      throw new Error("no artifacts directory: set PARG_ARTIFACT_DIR or pass dir");
+    }
+    return PargRuntime.fromFile(join(base, `${grammar}.pack`), entry);
   }
 
 }
