@@ -4,14 +4,16 @@ export interface WasmModule {
   // constructor takes JSON text. The packed-artifact members (format v2,
   // engine >= 1.7.0) are optional -- an older engine keeps every JSON
   // path, and the packed entry points say so when they are missing.
+  // They are free functions by design: wasm-bindgen places an associated
+  // function of an impl block on the prototype, where a factory cannot
+  // be called.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  PargArtifactJs: {
-    new (artifactJson: string): any;
-    fromBytes?(bytes: Uint8Array): any;
-  };
+  PargArtifactJs: new (artifactJson: string) => any;
   compileSource: (source: string) => string;
   /** A JSON artifact verified by the engine's own load, then packed. */
   readonly packArtifact?: (artifactJson: string) => Uint8Array;
+  /** A packed artifact, verified by one digest over the bytes. */
+  readonly packedArtifactFromBytes?: (bytes: Uint8Array) => any;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,14 +40,14 @@ const PACKED_ABI_MISSING =
 
 function loadArtifact(module: WasmModule, source: ArtifactSource): PargArtifactJs {
   if (typeof source === "string") return new module.PargArtifactJs(source);
-  const fromBytes = module.PargArtifactJs.fromBytes;
+  const fromBytes = module.packedArtifactFromBytes;
   if (typeof fromBytes !== "function") throw new Error(PACKED_ABI_MISSING);
-  return fromBytes.call(module.PargArtifactJs, source);
+  return fromBytes.call(module, source);
 }
 
 /** Whether the engine carries the packed-artifact ABI (format v2). */
 export function packedAvailable(module: WasmModule): boolean {
-  return typeof module.PargArtifactJs.fromBytes === "function"
+  return typeof module.packedArtifactFromBytes === "function"
     && typeof module.packArtifact === "function";
 }
 
@@ -176,10 +178,16 @@ export class PargRuntimeCore {
     this.engine = engine;
     this.resetEngine = resetEngine;
     this.module = engine();
-    this.artifact = loadArtifact(this.module, source);
-    const parsed = JSON.parse(
-      packed ? (this.artifact.smallEnvelopeJson() as string) : source,
-    ) as Record<string, unknown>;
+    // The JSON text is checked for the Ruby-only routing answer BEFORE
+    // the engine sees it. A packed load decodes only the small envelope
+    // (no grammar body), so the same check runs on that.
+    let parsed: Record<string, unknown>;
+    if (packed) {
+      this.artifact = loadArtifact(this.module, source);
+      parsed = JSON.parse(this.artifact.smallEnvelopeJson() as string) as Record<string, unknown>;
+    } else {
+      parsed = JSON.parse(source) as Record<string, unknown>;
+    }
     this.envelope = parsed;
     // Dynamic artifacts (parsanol-ruby#129 runtime state / custom atoms)
     // carry Ruby closures; their grammars deserialize portably but parse
@@ -192,6 +200,7 @@ export class PargRuntimeCore {
           "only on a Ruby runtime (parsanol-ruby#129)",
       );
     }
+    if (!packed) this.artifact = loadArtifact(this.module, source);
     this.schema = JSON.parse(this.artifact.schema()) as Schema;
     this.renderSpec =
       (parsed["render"] as Record<string, RenderSegment[]>) ?? {};
