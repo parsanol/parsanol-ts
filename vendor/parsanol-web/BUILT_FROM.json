@@ -1,24 +1,24 @@
 {
   "package": "@parsanol/wasm",
-  "version": "1.6.20",
-  "crate_version": "1.6.2",
+  "version": "1.7.10",
+  "crate_version": "1.7.1",
   "target": "web",
   "repository": "https://github.com/parsanol/parsanol-rs",
-  "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.6.20.tgz",
-  "integrity": "sha512-SOmYanPet0/DcSpjrGRqmSnHizl2mrmpr+BmDtc1BNQZw7lxyHYUKTKsc0HRN/HGOKFzEi7RXc4e7stv4nIqJA==",
-  "tarball_sha256": "9d1a7b2995fbd21738f1622893aa49f6f313992e4773bd63f008af1512ab6178",
+  "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.7.10.tgz",
+  "integrity": "sha512-3AsWY67+eAd+qgXeDv5QkUIs9Ho2saVRJjBgM0eA93ySwPtl0tFlYoda8fH+6dk6TsRz3Vccx0XtyFre8Dzisg==",
+  "tarball_sha256": "bfa47d607b97337100b376d23632429146c4c9f3d966dcbd5e9387e81da8ec6e",
   "files": {
-    "parsanol_bg.wasm": "fb57c608cac225199cbb7ebf74397093cea46831842956757bbd402116a3fd0c",
-    "parsanol.d.ts": "8d0754c1f05f1fe91060f850a79d6a32f1e38029dc732a5578da73a1eb78143c",
+    "parsanol_bg.wasm": "901dfd23ed83fab5593292a89bfe0996306f3e939f3cd7049afa6086c04c7b2d",
+    "parsanol.d.ts": "2609bdad8a160acd8e68393bc8141f553eaed3997b79635c3294305f606e6c78",
     "LICENSE": "47f4778bc0bfbeb3614d173dd1ec09ddd8cab994039193e2d3de2edcd7886c7e",
-    "parsanol.js": "32f1dec81b386a00db016bea5816a7de8bc7f1ae9fe0f48c59570311cf931e61",
-    "parsanol_bg.wasm.d.ts": "96546cf9db735ad4ade7b32627c79e88b710fe4e03607febd402ebc8f3364662",
+    "parsanol.js": "3157193a44538c4063b7fa861d9013464d4261fe4f330415dde3c4c06afd6828",
+    "parsanol_bg.wasm.d.ts": "2010cbfc936b14ee5fc0e6717a093137079f2d6347beb80e0f786a58723f67c5",
     "README.md": "577c2d75ac98c331379a50698624b68c773eb4603648108f80f4399fde33d339"
   },
-  "source_commit": "8a198daf8832cd19fd17c448e5f2f4352a3716d9",
-  "built_source_commit": "8a198daf8832cd19fd17c448e5f2f4352a3716d9",
-  "source_tree": "b3cce5d5427af92db1b70a1bd53762da3259d3fd",
+  "source_commit": "60d0f01137d6397dbd648a16034c46ae6d41ba59",
+  "built_source_commit": "60d0f01137d6397dbd648a16034c46ae6d41ba59",
+  "source_tree": "062e02453aa91b1b8997fa01d6a03d8c4a43722f",
   "unreleased_candidate": false,
   "built_source_tree_equal": true,
-  "lockfile_sha256": "f7806c36f9b83c8ae41e5d3ba31efc7fd14843a40b005320555f9f4f0fab6d75"
+  "lockfile_sha256": "a1c1f6135a115584600e0dca6af288f38ff67a8f26d99801b78dc8d92fa7f328"
 }
