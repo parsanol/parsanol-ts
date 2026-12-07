@@ -26,6 +26,11 @@ export class PargArtifactJs {
      */
     entryNames(): string[];
     /**
+     * The WHOLE envelope as JSON text; on a packed artifact every
+     * entry's grammar body decodes here.
+     */
+    envelopeJson(): string;
+    /**
      * Lower the artifact to a constrained-decoder grammar form
      * (`target`: "xgrammar" | "llguidance"); `recovery` lowers each
      * declared resync pattern as an escape alternative at the
@@ -33,6 +38,13 @@ export class PargArtifactJs {
      * inherits it through this surface instead of a per-language port.
      */
     export(target: string, recovery: boolean): string;
+    /**
+     * Load and digest-verify a PACKED artifact (format v2). An entry's
+     * grammar decodes on its first use. The JS door is the free function
+     * `packedArtifactFromBytes`: wasm-bindgen places an associated
+     * function on the prototype, where a factory cannot be called.
+     */
+    static from_bytes(bytes: Uint8Array | number[]): PargArtifactJs;
     /**
      * Emit a render variant against a bound attribute map (rs#459
      * slice 2 — the graduated generation path). `model_json` is the
@@ -101,6 +113,13 @@ export class PargArtifactJs {
      * on artifacts baked before the field existed.
      */
     semanticsHash(): string | undefined;
+    /**
+     * The envelope WITHOUT the entry grammar bodies, as JSON text (the
+     * whole envelope on a JSON load): what a caller needs at
+     * construction -- the scalars, the entries' roots and bindings, the
+     * preprocess steps and tables, the tests.
+     */
+    smallEnvelopeJson(): string;
 }
 
 /**
@@ -122,6 +141,11 @@ export class WasmParser {
      * * `entry` - entry point name declared in the artifact
      */
     static fromArtifact(artifact_json: string, entry: string): WasmParser;
+    /**
+     * Create a new parser from a PACKED artifact (format v2) and an
+     * entry name: the JS door is `wasmParserFromPackedArtifact`.
+     */
+    static from_packed_artifact(bytes: Uint8Array | number[], entry: string): WasmParser;
     /**
      * Create a new parser from grammar JSON
      *
@@ -184,6 +208,19 @@ export class WasmParser {
 export function compileSource(source: string): string;
 
 /**
+ * Verify a JSON artifact with the JSON load's own tiers, then pack it
+ * (format v2). The bytes load through `packedArtifactFromBytes` and
+ * `wasmParserFromPackedArtifact`.
+ */
+export function packArtifact(artifact_json: string): Uint8Array;
+
+/**
+ * Load and digest-verify a PACKED artifact (format v2): the bytes
+ * `packArtifact` produced. An entry's grammar decodes on its first use.
+ */
+export function packedArtifactFromBytes(bytes: Uint8Array | number[]): PargArtifactJs;
+
+/**
  * Install the panic hook (better panic messages in the console).
  *
  * The glue's real bootstrap is the DEFAULT export —
@@ -194,3 +231,14 @@ export function compileSource(source: string): string;
  * real signatures (rs#308).
  */
 export function setPanicHook(): void;
+
+/**
+ * A parser over one entry of a PACKED artifact (format v2): the digest
+ * over the bytes is verified before any parsing, and the entry's
+ * grammar decodes here, once.
+ *
+ * # Arguments
+ * * `bytes` - the packed artifact (`packArtifact` produced it)
+ * * `entry` - entry point name declared in the artifact
+ */
+export function wasmParserFromPackedArtifact(bytes: Uint8Array | number[], entry: string): WasmParser;
