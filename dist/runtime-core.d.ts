@@ -1,8 +1,22 @@
 export interface WasmModule {
     PargArtifactJs: new (artifactJson: string) => any;
     compileSource: (source: string) => string;
+    /** A JSON artifact verified by the engine's own load, then packed. */
+    readonly packArtifact?: (artifactJson: string) => Uint8Array;
+    /** A packed artifact, verified by one digest over the bytes. */
+    readonly packedArtifactFromBytes?: (bytes: Uint8Array) => any;
 }
 type PargArtifactJs = any;
+/** The packed artifact's magic (format v2): the ASCII bytes `PARGBIN1`. */
+export declare const PACKED_MAGIC: Uint8Array<ArrayBuffer>;
+/** Whether `data` opens as a packed artifact (format v2). */
+export declare function isPackedArtifact(data: Uint8Array): boolean;
+/** An artifact's source: the JSON text, or the packed bytes the engine
+ * verifies with one digest (format v2). */
+export type ArtifactSource = string | Uint8Array;
+/** Whether the engine carries the packed-artifact ABI (format v2). */
+export declare function packedAvailable(module: WasmModule): boolean;
+export declare function packedArtifactOf(module: WasmModule): (artifactJson: string) => Uint8Array;
 /** A native rule-recursion resource guard, distinct from syntax refusal. */
 export declare class RecursionLimitExceeded extends Error {
     readonly depth: number;
@@ -47,8 +61,10 @@ export interface EntrySchema {
 }
 export type Schema = Record<string, EntrySchema>;
 /**
- * A loaded, checksum-verified PG artifact with its schema.
- * Construction throws when the checksum does not verify.
+ * A loaded, checksum-verified PG artifact with its schema: the JSON
+ * text, or the same artifact packed (format v2, engine >= 1.7.0).
+ * Construction throws when the checksum -- the canonical one, or the
+ * digest over the packed bytes -- does not verify.
  */
 export declare class PargRuntimeCore {
     /** The native artifact handle. Replaced after an engine trap, when the
@@ -70,17 +86,31 @@ export declare class PargRuntimeCore {
      * a newer compiler" from "the grammar changed". Null for artifacts
      * baked before the field existed (parsanol >= 1.3.117 / rs 0.19.14). */
     readonly semanticsHash: string | null;
+    /** The envelope as loaded. On a packed load it is the SMALL envelope:
+     * every member but the entries' grammar bodies, which decode on
+     * first use (`wholeEnvelope()` materializes the tree). */
     readonly envelope: Record<string, unknown>;
-    private readonly artifactJson;
+    private whole;
+    private readonly artifactSource;
     private readonly engine;
     private readonly resetEngine;
     private module;
     /** `resetEngine` drops a trapped engine so the next `engine()` call
      * instantiates a fresh one; entries without it keep the old behavior. */
-    constructor(artifactJson: string, entry: string | undefined, engine: () => WasmModule, resetEngine?: (engine: WasmModule) => void);
+    constructor(source: ArtifactSource, entry: string | undefined, engine: () => WasmModule, resetEngine?: (engine: WasmModule) => void);
     /** The wire-format family ("parsanol-tree/v2"): a shape bump requires a
      * new engine family; same-shape artifacts parse identically forever. */
     get shape(): string | null;
+    /** Whether this runtime was loaded from packed bytes (format v2). */
+    get isPacked(): boolean;
+    /** The artifact as packed bytes (format v2). A packed load answers with
+     * the bytes it came from; a JSON load packs the text it was loaded from
+     * -- the engine verifies it with its own JSON load first. Deterministic:
+     * the same artifact, the same bytes. */
+    toBytes(): Uint8Array;
+    /** The whole envelope. On a JSON load this is `envelope`; on a packed
+     * load every entry's grammar body decodes here, once. */
+    wholeEnvelope(): Record<string, unknown>;
     /** Run one native call. After an engine trap the entry drops the trapped
      * instance and this runtime rebuilds its artifact on a fresh one, so one
      * refused input cannot break every later parse in the process. The
