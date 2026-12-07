@@ -98,14 +98,14 @@ describe("packed artifacts (format v2)", {
   it("fromFile loads whichever format the file is", () => {
     const dir = mkdtempSync(join(tmpdir(), "parsanol-packed-"));
     writeFileSync(join(dir, "a.json"), json);
-    writeFileSync(join(dir, "a.pack"), PargRuntime.pack(json));
+    writeFileSync(join(dir, "a.pargc"), PargRuntime.pack(json));
     const asJson = PargRuntime.fromFile(join(dir, "a.json"));
-    const asPacked = PargRuntime.fromFile(join(dir, "a.pack"));
+    const asPacked = PargRuntime.fromFile(join(dir, "a.pargc"));
     assert.equal(asJson.isPacked, false);
     assert.equal(asPacked.isPacked, true);
     assert.deepEqual(asPacked.parseShape("ab"), asJson.parseShape("ab"));
     assert.deepEqual(asPacked.envelope["checksum"], asJson.envelope["checksum"]);
-    // loadPacked reads <grammar>.pack from the artifacts directory.
+    // loadPacked reads <grammar>.pargc from the artifacts directory.
     const named = PargRuntime.loadPacked("a", undefined, dir);
     assert.equal(named.isPacked, true);
   });
