@@ -62,6 +62,12 @@ const named = PargRuntime.loadPacked("iso", undefined, dir);  // <dir>/iso.pargc
 - `rt.envelope` on a packed load is the **small envelope** -- every member
   but the entries' grammar bodies. `rt.wholeEnvelope()` materializes the
   whole tree once.
+- `PargRuntime.fromFile("<stem>.json")` prefers the `<stem>.pargc`
+  beside it when it exists and is not older than the JSON (equal mtimes
+  count -- the bake writes both at once). A stale sibling is skipped: a
+  JSON re-baked without packing keeps loading as JSON, and so does a
+  sibling that does not open with the packed magic. `fromURL` stays
+  explicit: a browser has no file clock to compare against.
 - `PargRuntime.packedAvailable()` says whether the vendored engine carries
   the packed ABI; an older engine keeps every JSON path.
 

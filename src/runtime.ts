@@ -6,10 +6,26 @@
 
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
+
+/** The `<stem>.pargc` beside a `<stem>.json`, read when it exists and is
+ * not older than the JSON; null otherwise. */
+function pargcSiblingOf(path: string): Uint8Array | null {
+  if (!/\.json$/i.test(path)) {
+    return null;
+  }
+  const sibling = path.replace(/\.json$/i, ".pargc");
+  if (!existsSync(sibling)) {
+    return null;
+  }
+  if (statSync(sibling).mtimeMs >= statSync(path).mtimeMs) {
+    return readFileSync(sibling);
+  }
+  return null;
+}
 
 /**
  * Compile PARG source to a checksummed artifact in-process — the
@@ -109,8 +125,17 @@ export class PargRuntime extends PargRuntimeCore {
   /** Load an artifact file and verify it: a packed artifact (it opens
    * with the `PARGBIN1` magic) loads from its bytes, anything else is
    * JSON text. */
+  /** Load an artifact file: the packed magic decides the format, and a
+   * `.json` prefers the `<stem>.pargc` beside it when that exists and is
+   * not older than the JSON (equal mtimes count: the bake writes both at
+   * once). A stale sibling -- a JSON re-baked without packing -- is
+   * skipped, as is a sibling that does not open with the packed magic. */
   static fromFile(path: string, entry?: string): PargRuntime {
     const data = readFileSync(path);
+    const sibling = pargcSiblingOf(path);
+    if (sibling !== null && isPackedArtifact(sibling)) {
+      return new PargRuntime(sibling, entry);
+    }
     return new PargRuntime(isPackedArtifact(data) ? data : data.toString("utf8"), entry);
   }
 

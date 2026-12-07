@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PargRuntime } from "../src/runtime.js";
@@ -99,15 +99,36 @@ describe("packed artifacts (format v2)", {
     const dir = mkdtempSync(join(tmpdir(), "parsanol-packed-"));
     writeFileSync(join(dir, "a.json"), json);
     writeFileSync(join(dir, "a.pargc"), PargRuntime.pack(json));
+    // the sibling is not older than the JSON: it is what the JSON path loads
     const asJson = PargRuntime.fromFile(join(dir, "a.json"));
     const asPacked = PargRuntime.fromFile(join(dir, "a.pargc"));
-    assert.equal(asJson.isPacked, false);
+    assert.equal(asJson.isPacked, true);
     assert.equal(asPacked.isPacked, true);
     assert.deepEqual(asPacked.parseShape("ab"), asJson.parseShape("ab"));
     assert.deepEqual(asPacked.envelope["checksum"], asJson.envelope["checksum"]);
     // loadPacked reads <grammar>.pargc from the artifacts directory.
     const named = PargRuntime.loadPacked("a", undefined, dir);
     assert.equal(named.isPacked, true);
+  });
+
+  it("a .json path prefers its .pargc sibling when it is not older", () => {
+    const dir = mkdtempSync(join(tmpdir(), "parsanol-pargc-"));
+    const jsonPath = join(dir, "demo.artifact.json");
+    const packPath = join(dir, "demo.artifact.pargc");
+    writeFileSync(jsonPath, json);
+    writeFileSync(packPath, PargRuntime.pack(json));
+    const now = new Date();
+    utimesSync(jsonPath, now, now);
+    utimesSync(packPath, now, now);
+    assert.equal(PargRuntime.fromFile(jsonPath).isPacked, true);
+    // a JSON re-baked after the pack outranks the stale sibling
+    const newer = new Date(Date.now() + 60_000);
+    utimesSync(jsonPath, newer, newer);
+    assert.equal(PargRuntime.fromFile(jsonPath).isPacked, false);
+    // a sibling without the packed magic is ignored
+    writeFileSync(packPath, json);
+    utimesSync(packPath, now, now);
+    assert.equal(PargRuntime.fromFile(jsonPath).isPacked, false);
   });
 
   it("a tampered byte refuses at load, and the engine names the digest", () => {
