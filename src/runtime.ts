@@ -128,7 +128,7 @@ export class PargRuntime extends PargRuntimeCore {
     return PargRuntime.fromFile(join(base, `${grammar}.json`), entry);
   }
 
-  /** Load `<dir>/<grammar>.pack`: the packed artifact a bake emits
+  /** Load `<dir>/<grammar>.pargc`: the packed artifact a bake emits
    * beside the `.json` (same envelope, same checksum; the load decodes
    * only the small envelope). Throws when no artifacts dir is set. */
   static loadPacked(grammar: string, entry?: string, dir?: string): PargRuntime {
@@ -136,7 +136,7 @@ export class PargRuntime extends PargRuntimeCore {
     if (!base) {
       throw new Error("no artifacts directory: set PARG_ARTIFACT_DIR or pass dir");
     }
-    return PargRuntime.fromFile(join(base, `${grammar}.pack`), entry);
+    return PargRuntime.fromFile(join(base, `${grammar}.pargc`), entry);
   }
 
 }

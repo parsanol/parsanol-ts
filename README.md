@@ -52,8 +52,8 @@ rt.isPacked;                                    // true
 rt.toBytes();                                   // the bytes it came from
 
 // Or let the file decide: fromFile loads whichever format it is.
-const fromFile = PargRuntime.fromFile("iso.pack");            // or iso.json
-const named = PargRuntime.loadPacked("iso", undefined, dir);  // <dir>/iso.pack
+const fromFile = PargRuntime.fromFile("iso.pargc");            // or iso.json
+const named = PargRuntime.loadPacked("iso", undefined, dir);  // <dir>/iso.pargc
 ```
 
 - Only an artifact that passed the engine's JSON verification is ever
