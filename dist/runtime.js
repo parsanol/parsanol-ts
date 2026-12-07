@@ -5,9 +5,24 @@
 //! artifact is the contract.
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+/** The `<stem>.pargc` beside a `<stem>.json`, read when it exists and is
+ * not older than the JSON; null otherwise. */
+function pargcSiblingOf(path) {
+    if (!/\.json$/i.test(path)) {
+        return null;
+    }
+    const sibling = path.replace(/\.json$/i, ".pargc");
+    if (!existsSync(sibling)) {
+        return null;
+    }
+    if (statSync(sibling).mtimeMs >= statSync(path).mtimeMs) {
+        return readFileSync(sibling);
+    }
+    return null;
+}
 /**
  * Compile PARG source to a checksummed artifact in-process — the
  * playground's compiler-in-the-browser seam (site#19). Single-file
@@ -64,12 +79,27 @@ function resetWasm(engine) {
     wasmModule = null;
     delete require.cache[require.resolve(enginePath())];
 }
-import { PargRuntimeCore, isEngineTrap } from "./runtime-core.js";
+import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 /** Node entry: preserves synchronous WASM initialization and filesystem helpers. */
 export class PargRuntime extends PargRuntimeCore {
-    constructor(artifactJson, entry) {
-        super(artifactJson, entry, wasm, resetWasm);
+    /** `source` is the artifact's JSON text, or its packed bytes (format
+     * v2, engine >= 1.7.0): one digest over the bytes verifies it, and an
+     * entry's grammar decodes at that entry's first parse. Every read is
+     * the JSON load's. */
+    constructor(source, entry) {
+        super(source, entry, wasm, resetWasm);
+    }
+    /** The same artifact as bytes (format v2): the engine verifies this
+     * JSON artifact with its own JSON load, then packs it. Deterministic.
+     * `new PargRuntime(bytes)` loads it; `fromFile` loads either format. */
+    static pack(artifactJson) {
+        return packedArtifactOf(wasm())(artifactJson);
+    }
+    /** Whether the vendored engine carries the packed-artifact ABI
+     * (format v2, parsanol >= 1.7.0). */
+    static packedAvailable() {
+        return packedAvailable(wasm());
     }
     /** True when this artifact was compiled from `source` (the current .parg
      * revision). The compiler bakes a bare hex digest; artifacts without the
@@ -79,9 +109,21 @@ export class PargRuntime extends PargRuntimeCore {
             return false;
         return this.sourceHash === createHash("sha256").update(source).digest("hex");
     }
-    /** Load an artifact JSON file and verify its checksum. */
+    /** Load an artifact file and verify it: a packed artifact (it opens
+     * with the `PARGBIN1` magic) loads from its bytes, anything else is
+     * JSON text. */
+    /** Load an artifact file: the packed magic decides the format, and a
+     * `.json` prefers the `<stem>.pargc` beside it when that exists and is
+     * not older than the JSON (equal mtimes count: the bake writes both at
+     * once). A stale sibling -- a JSON re-baked without packing -- is
+     * skipped, as is a sibling that does not open with the packed magic. */
     static fromFile(path, entry) {
-        return new PargRuntime(readFileSync(path, "utf8"), entry);
+        const data = readFileSync(path);
+        const sibling = pargcSiblingOf(path);
+        if (sibling !== null && isPackedArtifact(sibling)) {
+            return new PargRuntime(sibling, entry);
+        }
+        return new PargRuntime(isPackedArtifact(data) ? data : data.toString("utf8"), entry);
     }
     /** The artifacts directory: PARG_ARTIFACT_DIR when set. */
     static artifactsDir() {
@@ -94,5 +136,15 @@ export class PargRuntime extends PargRuntimeCore {
             throw new Error("no artifacts directory: set PARG_ARTIFACT_DIR or pass dir");
         }
         return PargRuntime.fromFile(join(base, `${grammar}.json`), entry);
+    }
+    /** Load `<dir>/<grammar>.pargc`: the packed artifact a bake emits
+     * beside the `.json` (same envelope, same checksum; the load decodes
+     * only the small envelope). Throws when no artifacts dir is set. */
+    static loadPacked(grammar, entry, dir) {
+        const base = dir ?? PargRuntime.artifactsDir();
+        if (!base) {
+            throw new Error("no artifacts directory: set PARG_ARTIFACT_DIR or pass dir");
+        }
+        return PargRuntime.fromFile(join(base, `${grammar}.pargc`), entry);
     }
 }

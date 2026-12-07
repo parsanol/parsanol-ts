@@ -1,6 +1,6 @@
 /** Browser entry backed by the target=web Parsanol engine. */
 import initWasm, * as webWasm from "../vendor/parsanol-web/parsanol.js";
-import { PargRuntimeCore } from "./runtime-core.js";
+import { PargRuntimeCore, isPackedArtifact, packedAvailable, packedArtifactOf } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 let initialized = false;
 /** Fetch/instantiate the web-target engine; custom bytes, module or URL are supported. */
@@ -19,8 +19,21 @@ export function compileSource(source) {
     return JSON.parse(wasm().compileSource(source));
 }
 export class PargRuntime extends PargRuntimeCore {
-    constructor(artifactJson, entry) {
-        super(artifactJson, entry, wasm);
+    /** `source` is the artifact's JSON text, or its packed bytes (format
+     * v2, engine >= 1.7.0): one digest over the bytes verifies it, and an
+     * entry's grammar decodes at that entry's first parse. */
+    constructor(source, entry) {
+        super(source, entry, wasm);
+    }
+    /** The same artifact as bytes (format v2): the engine verifies this
+     * JSON artifact with its own JSON load, then packs it. Deterministic. */
+    static pack(artifactJson) {
+        return packedArtifactOf(wasm())(artifactJson);
+    }
+    /** Whether the initialized engine carries the packed-artifact ABI
+     * (format v2, parsanol >= 1.7.0). */
+    static packedAvailable() {
+        return packedAvailable(wasm());
     }
     /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */
     async compiledFrom(source) {
@@ -32,12 +45,15 @@ export class PargRuntime extends PargRuntimeCore {
         const hex = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
         return this.sourceHash === hex;
     }
-    /** Load a checksummed artifact over HTTP; rejects non-success HTTP status. */
+    /** Load a checksummed artifact over HTTP and verify it: a packed
+     * artifact (it opens with the `PARGBIN1` magic) loads from its bytes,
+     * anything else is JSON text. Rejects non-success HTTP status. */
     static async fromURL(url, entry) {
         await initialize();
         const response = await fetch(url);
         if (!response.ok)
             throw new Error(`artifact fetch failed: HTTP ${response.status}`);
-        return new PargRuntime(await response.text(), entry);
+        const data = new Uint8Array(await response.arrayBuffer());
+        return new PargRuntime(isPackedArtifact(data) ? data : new TextDecoder().decode(data), entry);
     }
 }
