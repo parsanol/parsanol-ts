@@ -6,6 +6,12 @@
  * the binding-requirements schema (PN 2/4).
  */
 export class PargArtifactJs {
+    static __wrap(ptr) {
+        const obj = Object.create(PargArtifactJs.prototype);
+        obj.__wbg_ptr = ptr;
+        PargArtifactJsFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
         this.__wbg_ptr = 0;
@@ -83,6 +89,23 @@ export class PargArtifactJs {
         return v1;
     }
     /**
+     * The WHOLE envelope as JSON text; on a packed artifact every
+     * entry's grammar body decodes here.
+     * @returns {string}
+     */
+    envelopeJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.pargartifactjs_envelopeJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * Lower the artifact to a constrained-decoder grammar form
      * (`target`: "xgrammar" | "llguidance"); `recovery` lowers each
      * declared resync pattern as an escape alternative at the
@@ -101,6 +124,23 @@ export class PargArtifactJs {
             throw takeFromExternrefTable0(ret[1]);
         }
         return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * Load and digest-verify a PACKED artifact (format v2). An entry's
+     * grammar decodes on its first use. The JS door is the free function
+     * `packedArtifactFromBytes`: wasm-bindgen places an associated
+     * function on the prototype, where a factory cannot be called.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {PargArtifactJs}
+     */
+    static from_bytes(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.pargartifactjs_from_bytes(ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return PargArtifactJs.__wrap(ret[0]);
     }
     /**
      * Emit a render variant against a bound attribute map (rs#459
@@ -368,6 +408,25 @@ export class PargArtifactJs {
         const ret = wasm.pargartifactjs_semanticsHash(this.__wbg_ptr);
         return ret;
     }
+    /**
+     * The envelope WITHOUT the entry grammar bodies, as JSON text (the
+     * whole envelope on a JSON load): what a caller needs at
+     * construction -- the scalars, the entries' roots and bindings, the
+     * preprocess steps and tables, the tests.
+     * @returns {string}
+     */
+    smallEnvelopeJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.pargartifactjs_smallEnvelopeJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
 }
 if (Symbol.dispose) PargArtifactJs.prototype[Symbol.dispose] = PargArtifactJs.prototype.free;
 
@@ -419,6 +478,31 @@ export class WasmParser {
             throw e;
         }
         const ret = wasm.wasmparser_fromArtifact(ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WasmParser.__wrap(ret[0]);
+    }
+    /**
+     * Create a new parser from a PACKED artifact (format v2) and an
+     * entry name: the JS door is `wasmParserFromPackedArtifact`.
+     * @param {Uint8Array | number[]} bytes
+     * @param {string} entry
+     * @returns {WasmParser}
+     */
+    static from_packed_artifact(bytes, entry) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(entry, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wasmparser_from_packed_artifact(ptr0, len0, ptr1, len1);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -562,6 +646,41 @@ export function compileSource(source) {
 }
 
 /**
+ * Verify a JSON artifact with the JSON load's own tiers, then pack it
+ * (format v2). The bytes load through `packedArtifactFromBytes` and
+ * `wasmParserFromPackedArtifact`.
+ * @param {string} artifact_json
+ * @returns {Uint8Array}
+ */
+export function packArtifact(artifact_json) {
+    const ptr0 = passStringToWasm0(artifact_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.packArtifact(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v2;
+}
+
+/**
+ * Load and digest-verify a PACKED artifact (format v2): the bytes
+ * `packArtifact` produced. An entry's grammar decodes on its first use.
+ * @param {Uint8Array | number[]} bytes
+ * @returns {PargArtifactJs}
+ */
+export function packedArtifactFromBytes(bytes) {
+    const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.packedArtifactFromBytes(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return PargArtifactJs.__wrap(ret[0]);
+}
+
+/**
  * Install the panic hook (better panic messages in the console).
  *
  * The glue's real bootstrap is the DEFAULT export —
@@ -573,6 +692,37 @@ export function compileSource(source) {
  */
 export function setPanicHook() {
     wasm.setPanicHook();
+}
+
+/**
+ * A parser over one entry of a PACKED artifact (format v2): the digest
+ * over the bytes is verified before any parsing, and the entry's
+ * grammar decodes here, once.
+ *
+ * # Arguments
+ * * `bytes` - the packed artifact (`packArtifact` produced it)
+ * * `entry` - entry point name declared in the artifact
+ * @param {Uint8Array | number[]} bytes
+ * @param {string} entry
+ * @returns {WasmParser}
+ */
+export function wasmParserFromPackedArtifact(bytes, entry) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(entry, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.wasmParserFromPackedArtifact(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WasmParser.__wrap(ret[0]);
 }
 function __wbg_get_imports() {
     const import0 = {
@@ -739,6 +889,13 @@ function handleError(f, args) {
 
 function isLikeNone(x) {
     return x === undefined || x === null;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passStringToWasm0(arg, malloc, realloc) {
