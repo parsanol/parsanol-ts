@@ -1,6 +1,6 @@
 /** Browser entry backed by the target=web Parsanol engine. */
 import initWasm, * as webWasm from "../vendor/parsanol-web/parsanol.js";
-import { PargRuntimeCore, isPackedArtifact, packedAvailable, packedArtifactOf } from "./runtime-core.js";
+import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 let initialized = false;
 /** Fetch/instantiate the web-target engine; custom bytes, module or URL are supported. */
@@ -18,6 +18,22 @@ function wasm() {
 export function compileSource(source) {
     return JSON.parse(wasm().compileSource(source));
 }
+/** RFC 8785 canonical JSON of a value tree, through the initialized engine
+ * (engine >= 1.8.1). The value crosses as `JSON.stringify` text, so
+ * NaN/Infinity arrive as `null`. NOT the artifact checksum's form. */
+export function canonicalJson(value) {
+    return canonicalJsonOf(wasm())(JSON.stringify(value));
+}
+/** The lowercase hex sha256 of {@link canonicalJson}: the canonical gate. */
+export function canonicalSha256(value) {
+    return canonicalSha256Of(wasm())(JSON.stringify(value));
+}
+/** The reverse writer: a value map through its emission templates, in the
+ * map's own order. Throws when a value has no template or a template names
+ * an absent field. */
+export function renderTemplates(values, templates) {
+    return renderTemplatesOf(wasm())(JSON.stringify(values), JSON.stringify(templates));
+}
 export class PargRuntime extends PargRuntimeCore {
     /** `source` is the artifact's JSON text, or its packed bytes (format
      * v2, engine >= 1.7.0): one digest over the bytes verifies it, and an
@@ -34,6 +50,11 @@ export class PargRuntime extends PargRuntimeCore {
      * (format v2, parsanol >= 1.7.0). */
     static packedAvailable() {
         return packedAvailable(wasm());
+    }
+    /** Whether the initialized engine carries the canonical-gate and
+     * reverse-writer ABI (engine >= 1.8.1). */
+    static canonicalAvailable() {
+        return canonicalAvailable(wasm());
     }
     /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */
     async compiledFrom(source) {

@@ -1,7 +1,7 @@
 /** Browser entry backed by the target=web Parsanol engine. */
 import initWasm, * as webWasm from "../vendor/parsanol-web/parsanol.js";
 import type { InitInput } from "../vendor/parsanol-web/parsanol.js";
-import { PargRuntimeCore, isPackedArtifact, packedAvailable, packedArtifactOf, type ArtifactSource, type WasmModule } from "./runtime-core.js";
+import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf, type ArtifactSource, type WasmModule } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 export type { FieldRequirement, EntrySchema, Schema, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
 
@@ -24,6 +24,25 @@ export function compileSource(source: string): Record<string, unknown> {
   return JSON.parse(wasm().compileSource(source)) as Record<string, unknown>;
 }
 
+/** RFC 8785 canonical JSON of a value tree, through the initialized engine
+ * (engine >= 1.8.1). The value crosses as `JSON.stringify` text, so
+ * NaN/Infinity arrive as `null`. NOT the artifact checksum's form. */
+export function canonicalJson(value: unknown): string {
+  return canonicalJsonOf(wasm())(JSON.stringify(value));
+}
+
+/** The lowercase hex sha256 of {@link canonicalJson}: the canonical gate. */
+export function canonicalSha256(value: unknown): string {
+  return canonicalSha256Of(wasm())(JSON.stringify(value));
+}
+
+/** The reverse writer: a value map through its emission templates, in the
+ * map's own order. Throws when a value has no template or a template names
+ * an absent field. */
+export function renderTemplates(values: unknown, templates: Record<string, string>): string {
+  return renderTemplatesOf(wasm())(JSON.stringify(values), JSON.stringify(templates));
+}
+
 export class PargRuntime extends PargRuntimeCore {
   /** `source` is the artifact's JSON text, or its packed bytes (format
    * v2, engine >= 1.7.0): one digest over the bytes verifies it, and an
@@ -42,6 +61,12 @@ export class PargRuntime extends PargRuntimeCore {
    * (format v2, parsanol >= 1.7.0). */
   static packedAvailable(): boolean {
     return packedAvailable(wasm());
+  }
+
+  /** Whether the initialized engine carries the canonical-gate and
+   * reverse-writer ABI (engine >= 1.8.1). */
+  static canonicalAvailable(): boolean {
+    return canonicalAvailable(wasm());
   }
 
   /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */
