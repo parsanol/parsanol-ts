@@ -45,6 +45,61 @@ export function compileSource(source: string): Record<string, unknown> {
   }
 }
 
+/**
+ * RFC 8785 (JCS) canonical JSON of a value tree: object keys sorted by
+ * UTF-16 code unit, no whitespace, floats in the ECMAScript spelling — the
+ * cross-runtime identity of a bound map, computed by the engine. NOT the
+ * artifact checksum's canonicalization.
+ *
+ * The value crosses as `JSON.stringify` text, so the engine re-spells what
+ * JavaScript serialized: a float arrives in its shortest round-trip digits,
+ * and NaN/Infinity arrive as `null` (JSON.stringify's own rule, since JSON
+ * has no spelling for them).
+ *
+ * @throws when the engine predates the ABI or the value is not JSON.
+ */
+export function canonicalJson(value: unknown): string {
+  const engine = wasm();
+  try {
+    return canonicalJsonOf(engine)(JSON.stringify(value));
+  } catch (error) {
+    if (isEngineTrap(error)) resetWasm(engine);
+    throw error;
+  }
+}
+
+/**
+ * The lowercase hex sha256 of {@link canonicalJson}: the canonical gate a
+ * runtime checks its own value map against.
+ */
+export function canonicalSha256(value: unknown): string {
+  const engine = wasm();
+  try {
+    return canonicalSha256Of(engine)(JSON.stringify(value));
+  } catch (error) {
+    if (isEngineTrap(error)) resetWasm(engine);
+    throw error;
+  }
+}
+
+/**
+ * The reverse writer: a value map rendered through the emission templates
+ * keyed by its attributes (`{ attribute: "{field} ..." }`), in the map's own
+ * order — the half of GetPut a runtime checks by parsing the result again.
+ *
+ * @throws when a value has no template, or a template names a field the
+ * captures do not carry: the writer never drops a value silently.
+ */
+export function renderTemplates(values: unknown, templates: Record<string, string>): string {
+  const engine = wasm();
+  try {
+    return renderTemplatesOf(engine)(JSON.stringify(values), JSON.stringify(templates));
+  } catch (error) {
+    if (isEngineTrap(error)) resetWasm(engine);
+    throw error;
+  }
+}
+
 /** Walk up from this module to the package root (which holds package.json). */
 const packageRootCache = (() => {
   let dir = dirname(fileURLToPath(import.meta.url));
@@ -87,7 +142,7 @@ function resetWasm(engine: WasmModule): void {
 }
 
 
-import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, type ArtifactSource, type WasmModule } from "./runtime-core.js";
+import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, renderTemplatesOf, type ArtifactSource, type WasmModule } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 export type { FieldRequirement, EntrySchema, Schema, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
 
@@ -112,6 +167,12 @@ export class PargRuntime extends PargRuntimeCore {
    * (format v2, parsanol >= 1.7.0). */
   static packedAvailable(): boolean {
     return packedAvailable(wasm());
+  }
+
+  /** Whether the vendored engine carries the canonical-gate and
+   * reverse-writer ABI (parsanol >= 1.8.1). */
+  static canonicalAvailable(): boolean {
+    return canonicalAvailable(wasm());
   }
 
   /** True when this artifact was compiled from `source` (the current .parg

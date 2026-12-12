@@ -14,6 +14,13 @@ export interface WasmModule {
   readonly packArtifact?: (artifactJson: string) => Uint8Array;
   /** A packed artifact, verified by one digest over the bytes. */
   readonly packedArtifactFromBytes?: (bytes: Uint8Array) => any;
+  /** RFC 8785 canonical JSON of one value tree, JSON text in and out
+   * (engine >= 1.8.1). */
+  readonly canonicalJson?: (valueJson: string) => string;
+  /** The lowercase hex sha256 of `canonicalJson`. */
+  readonly canonicalSha256?: (valueJson: string) => string;
+  /** The reverse writer: a value map through its emission templates. */
+  readonly renderTemplates?: (valuesJson: string, templatesJson: string) => string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,6 +45,9 @@ export type ArtifactSource = string | Uint8Array;
 const PACKED_ABI_MISSING =
   "the loaded engine predates the packed artifact ABI (parsanol >= 1.7.0)";
 
+export const CANONICAL_ABI_MISSING =
+  "the loaded engine predates the canonical gate and reverse writer (parsanol >= 1.8.1)";
+
 function loadArtifact(module: WasmModule, source: ArtifactSource): PargArtifactJs {
   if (typeof source === "string") return new module.PargArtifactJs(source);
   const fromBytes = module.packedArtifactFromBytes;
@@ -55,6 +65,37 @@ export function packedArtifactOf(module: WasmModule): (artifactJson: string) => 
   const pack = module.packArtifact;
   if (typeof pack !== "function") throw new Error(PACKED_ABI_MISSING);
   return pack.bind(module);
+}
+
+/** Whether the engine carries the canonical-gate and reverse-writer ABI
+ * (parsanol >= 1.8.1): RFC 8785, its sha256, and the emission templates. */
+export function canonicalAvailable(module: WasmModule): boolean {
+  return typeof module.canonicalJson === "function"
+    && typeof module.canonicalSha256 === "function"
+    && typeof module.renderTemplates === "function";
+}
+
+/** `canonicalJson` bound to one engine instance. */
+export function canonicalJsonOf(module: WasmModule): (valueJson: string) => string {
+  const call = module.canonicalJson;
+  if (typeof call !== "function") throw new Error(CANONICAL_ABI_MISSING);
+  return call.bind(module);
+}
+
+/** `canonicalSha256` bound to one engine instance. */
+export function canonicalSha256Of(module: WasmModule): (valueJson: string) => string {
+  const call = module.canonicalSha256;
+  if (typeof call !== "function") throw new Error(CANONICAL_ABI_MISSING);
+  return call.bind(module);
+}
+
+/** `renderTemplates` bound to one engine instance. */
+export function renderTemplatesOf(
+  module: WasmModule,
+): (valuesJson: string, templatesJson: string) => string {
+  const call = module.renderTemplates;
+  if (typeof call !== "function") throw new Error(CANONICAL_ABI_MISSING);
+  return call.bind(module);
 }
 
 /** A native rule-recursion resource guard, distinct from syntax refusal. */

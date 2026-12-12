@@ -5,6 +5,13 @@ export interface WasmModule {
     readonly packArtifact?: (artifactJson: string) => Uint8Array;
     /** A packed artifact, verified by one digest over the bytes. */
     readonly packedArtifactFromBytes?: (bytes: Uint8Array) => any;
+    /** RFC 8785 canonical JSON of one value tree, JSON text in and out
+     * (engine >= 1.8.1). */
+    readonly canonicalJson?: (valueJson: string) => string;
+    /** The lowercase hex sha256 of `canonicalJson`. */
+    readonly canonicalSha256?: (valueJson: string) => string;
+    /** The reverse writer: a value map through its emission templates. */
+    readonly renderTemplates?: (valuesJson: string, templatesJson: string) => string;
 }
 type PargArtifactJs = any;
 /** The packed artifact's magic (format v2): the ASCII bytes `PARGBIN1`. */
@@ -14,9 +21,19 @@ export declare function isPackedArtifact(data: Uint8Array): boolean;
 /** An artifact's source: the JSON text, or the packed bytes the engine
  * verifies with one digest (format v2). */
 export type ArtifactSource = string | Uint8Array;
+export declare const CANONICAL_ABI_MISSING = "the loaded engine predates the canonical gate and reverse writer (parsanol >= 1.8.1)";
 /** Whether the engine carries the packed-artifact ABI (format v2). */
 export declare function packedAvailable(module: WasmModule): boolean;
 export declare function packedArtifactOf(module: WasmModule): (artifactJson: string) => Uint8Array;
+/** Whether the engine carries the canonical-gate and reverse-writer ABI
+ * (parsanol >= 1.8.1): RFC 8785, its sha256, and the emission templates. */
+export declare function canonicalAvailable(module: WasmModule): boolean;
+/** `canonicalJson` bound to one engine instance. */
+export declare function canonicalJsonOf(module: WasmModule): (valueJson: string) => string;
+/** `canonicalSha256` bound to one engine instance. */
+export declare function canonicalSha256Of(module: WasmModule): (valueJson: string) => string;
+/** `renderTemplates` bound to one engine instance. */
+export declare function renderTemplatesOf(module: WasmModule): (valuesJson: string, templatesJson: string) => string;
 /** A native rule-recursion resource guard, distinct from syntax refusal. */
 export declare class RecursionLimitExceeded extends Error {
     readonly depth: number;

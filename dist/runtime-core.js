@@ -11,6 +11,7 @@ export function isPackedArtifact(data) {
     return true;
 }
 const PACKED_ABI_MISSING = "the loaded engine predates the packed artifact ABI (parsanol >= 1.7.0)";
+export const CANONICAL_ABI_MISSING = "the loaded engine predates the canonical gate and reverse writer (parsanol >= 1.8.1)";
 function loadArtifact(module, source) {
     if (typeof source === "string")
         return new module.PargArtifactJs(source);
@@ -29,6 +30,34 @@ export function packedArtifactOf(module) {
     if (typeof pack !== "function")
         throw new Error(PACKED_ABI_MISSING);
     return pack.bind(module);
+}
+/** Whether the engine carries the canonical-gate and reverse-writer ABI
+ * (parsanol >= 1.8.1): RFC 8785, its sha256, and the emission templates. */
+export function canonicalAvailable(module) {
+    return typeof module.canonicalJson === "function"
+        && typeof module.canonicalSha256 === "function"
+        && typeof module.renderTemplates === "function";
+}
+/** `canonicalJson` bound to one engine instance. */
+export function canonicalJsonOf(module) {
+    const call = module.canonicalJson;
+    if (typeof call !== "function")
+        throw new Error(CANONICAL_ABI_MISSING);
+    return call.bind(module);
+}
+/** `canonicalSha256` bound to one engine instance. */
+export function canonicalSha256Of(module) {
+    const call = module.canonicalSha256;
+    if (typeof call !== "function")
+        throw new Error(CANONICAL_ABI_MISSING);
+    return call.bind(module);
+}
+/** `renderTemplates` bound to one engine instance. */
+export function renderTemplatesOf(module) {
+    const call = module.renderTemplates;
+    if (typeof call !== "function")
+        throw new Error(CANONICAL_ABI_MISSING);
+    return call.bind(module);
 }
 /** A native rule-recursion resource guard, distinct from syntax refusal. */
 export class RecursionLimitExceeded extends Error {
