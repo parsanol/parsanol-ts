@@ -31,6 +31,29 @@ const text = rt.renderString("ISO 5537:2025");    // F6 render
 
 Construction throws unless the artifact's embedded checksum verifies.
 
+### Canonical identity, the writer, and the normative text export
+
+The engine owns the model surface — the RFC 8785 canonical form of a
+value map, the reverse writer, and the normative grammar text — so no
+runtime ports any of them:
+
+```ts
+rt.canonicalSha256(bound);        // the cross-runtime identity (RFC 8785 JCS)
+rt.canonicalJson(bound);          // its canonical JSON text
+rt.renderTemplates(bound, { identifier: "ISO {number}" });  // the writer (GetPut)
+rt.exportText("abnf");            // the normative grammar document:
+rt.exportText("ebnf");            //   RFC 5234 (+RFC 7405) or W3C XML EBNF;
+                                  //   an unspellable construct errors naming itself
+```
+
+`canonical*` sort keys by UTF-16 code unit and spell floats the
+ECMAScript way (`-0.0` -> `0`) — the same sha every runtime reproduces.
+`renderTemplates` refuses (never silently drops) a value with no
+template or a template naming an absent field. `PargRuntime.canonicalAvailable()`
+says whether the vendored engine carries the canonical ABI; `exportText`
+refuses with an explicit "predates" error on an older engine. The free
+functions (`canonicalJson(value)` etc.) work without an artifact.
+
 ### Packed artifacts (format v2, engine >= 1.7.0)
 
 The JSON artifact is the source of truth; the engine also carries the same
