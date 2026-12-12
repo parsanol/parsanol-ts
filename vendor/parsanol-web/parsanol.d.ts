@@ -222,6 +222,16 @@ export function canonicalSha256(value_json: string): string;
 export function compileSource(source: string): string;
 
 /**
+ * The normative text export (parsanol-rs#902): an artifact envelope
+ * (`envelope_json`) rendered in `format` ("abnf" | "ebnf") — RFC 5234
+ * ABNF or W3C XML EBNF, the grammar document published beside the
+ * artifact. A pure function of the envelope: the same artifact bytes render
+ * the same text, the `##` doc comments and the checksum header included. A
+ * construct no dialect spells throws naming it — never a silent drop.
+ */
+export function exportText(envelope_json: string, format: string): string;
+
+/**
  * Verify a JSON artifact with the JSON load's own tiers, then pack it
  * (format v2). The bytes load through `packedArtifactFromBytes` and
  * `wasmParserFromPackedArtifact`.
@@ -275,6 +285,7 @@ export interface InitOutput {
     readonly canonicalJson: (a: number, b: number) => [number, number, number, number];
     readonly canonicalSha256: (a: number, b: number) => [number, number, number, number];
     readonly compileSource: (a: number, b: number) => [number, number, number, number];
+    readonly exportText: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly packArtifact: (a: number, b: number) => [number, number, number, number];
     readonly packedArtifactFromBytes: (a: number, b: number) => [number, number, number];
     readonly pargartifactjs_applyBindings: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
@@ -330,6 +341,7 @@ export interface InitOutput {
     readonly parsanol_parg_error: (a: number, b: number) => number;
     readonly parsanol_parg_error_prepared: (a: number, b: number) => number;
     readonly parsanol_parg_export: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_export_text: (a: number, b: number) => number;
     readonly parsanol_parg_free: (a: number) => void;
     readonly parsanol_parg_generate: (a: number, b: number, c: number) => number;
     readonly parsanol_parg_grammar_free: (a: number) => void;
