@@ -222,6 +222,16 @@ export function canonicalSha256(value_json: string): string;
 export function compileSource(source: string): string;
 
 /**
+ * The normative text export (parsanol-rs#902): an artifact envelope
+ * (`envelope_json`) rendered in `format` ("abnf" | "ebnf") — RFC 5234
+ * ABNF or W3C XML EBNF, the grammar document published beside the
+ * artifact. A pure function of the envelope: the same artifact bytes render
+ * the same text, the `##` doc comments and the checksum header included. A
+ * construct no dialect spells throws naming it — never a silent drop.
+ */
+export function exportText(envelope_json: string, format: string): string;
+
+/**
  * Verify a JSON artifact with the JSON load's own tiers, then pack it
  * (format v2). The bytes load through `packedArtifactFromBytes` and
  * `wasmParserFromPackedArtifact`.

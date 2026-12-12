@@ -702,6 +702,47 @@ export function compileSource(source) {
 }
 
 /**
+ * The normative text export (parsanol-rs#902): an artifact envelope
+ * (`envelope_json`) rendered in `format` ("abnf" | "ebnf") — RFC 5234
+ * ABNF or W3C XML EBNF, the grammar document published beside the
+ * artifact. A pure function of the envelope: the same artifact bytes render
+ * the same text, the `##` doc comments and the checksum header included. A
+ * construct no dialect spells throws naming it — never a silent drop.
+ * @param {string} envelope_json
+ * @param {string} format
+ * @returns {string}
+ */
+export function exportText(envelope_json, format) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(envelope_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(format, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.exportText(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Verify a JSON artifact with the JSON load's own tiers, then pack it
  * (format v2). The bytes load through `packedArtifactFromBytes` and
  * `wasmParserFromPackedArtifact`.
