@@ -620,6 +620,64 @@ if (Symbol.dispose) WasmParser.prototype[Symbol.dispose] = WasmParser.prototype.
 exports.WasmParser = WasmParser;
 
 /**
+ * RFC 8785 (JCS) canonical JSON of a value tree (JSON text in, canonical
+ * text out): object keys sorted by UTF-16 code unit, no whitespace,
+ * floats in the ECMAScript spelling — the cross-runtime canonical form
+ * every runtime reproduces for the same value map.
+ * @param {string} value_json
+ * @returns {string}
+ */
+function canonicalJson(value_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(value_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.canonicalJson(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+exports.canonicalJson = canonicalJson;
+
+/**
+ * The lowercase hex sha256 of `canonicalJson`: the canonical gate a
+ * runtime checks its own value map against.
+ * @param {string} value_json
+ * @returns {string}
+ */
+function canonicalSha256(value_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(value_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.canonicalSha256(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+exports.canonicalSha256 = canonicalSha256;
+
+/**
  * Compile PARG source to a checksummed artifact — the playground's
  * compiler-in-the-browser (site#19). Single-file grammars: `use`
  * imports have no filesystem here and reject with the merge error.
@@ -684,6 +742,47 @@ function packedArtifactFromBytes(bytes) {
     return PargArtifactJs.__wrap(ret[0]);
 }
 exports.packedArtifactFromBytes = packedArtifactFromBytes;
+
+/**
+ * The reverse writer: a value map (`values_json`) rendered through the
+ * emission templates keyed by its attributes (`templates_json`, the
+ * object `{"attribute": "{field} ..."`), in the map's own order. A value
+ * with no template, or a template naming an absent field, throws — the
+ * writer never drops a value silently.
+ * @param {string} values_json
+ * @param {string} templates_json
+ * @returns {string}
+ */
+function renderTemplates(values_json, templates_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(values_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(templates_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.renderTemplates(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+exports.renderTemplates = renderTemplates;
 
 /**
  * Install the panic hook (better panic messages in the console).
