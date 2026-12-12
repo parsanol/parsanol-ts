@@ -100,6 +100,27 @@ export function renderTemplates(values, templates) {
         throw error;
     }
 }
+/**
+ * The normative text export: an artifact envelope (`envelopeJson`) rendered
+ * as RFC 5234 ABNF (`"abnf"`) or W3C XML EBNF (`"ebnf"`) -- the grammar
+ * document published beside the artifact, carrying its `##` doc comments and
+ * a header pinning the artifact checksum. A pure function of the envelope:
+ * the same artifact bytes render the same text.
+ *
+ * @throws when the engine predates the door, or a construct no dialect
+ * spells: the construct is named, never silently dropped.
+ */
+export function exportText(envelopeJson, format) {
+    const engine = wasm();
+    try {
+        return exportTextOf(engine)(envelopeJson, format);
+    }
+    catch (error) {
+        if (isEngineTrap(error))
+            resetWasm(engine);
+        throw error;
+    }
+}
 /** Walk up from this module to the package root (which holds package.json). */
 const packageRootCache = (() => {
     let dir = dirname(fileURLToPath(import.meta.url));
@@ -137,7 +158,7 @@ function resetWasm(engine) {
     wasmModule = null;
     delete require.cache[require.resolve(enginePath())];
 }
-import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, renderTemplatesOf } from "./runtime-core.js";
+import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportTextOf, renderTemplatesOf, textExportAvailable } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 /** Node entry: preserves synchronous WASM initialization and filesystem helpers. */
 export class PargRuntime extends PargRuntimeCore {
@@ -163,6 +184,11 @@ export class PargRuntime extends PargRuntimeCore {
      * reverse-writer ABI (parsanol >= 1.8.1). */
     static canonicalAvailable() {
         return canonicalAvailable(wasm());
+    }
+    /** Whether the vendored engine carries the normative text export ABI
+     * (`exportText`; newer than 1.8.4). */
+    static textExportAvailable() {
+        return textExportAvailable(wasm());
     }
     /** True when this artifact was compiled from `source` (the current .parg
      * revision). The compiler bakes a bare hex digest; artifacts without the

@@ -1,6 +1,6 @@
 /** Browser entry backed by the target=web Parsanol engine. */
 import initWasm, * as webWasm from "../vendor/parsanol-web/parsanol.js";
-import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf } from "./runtime-core.js";
+import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportTextOf, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf, textExportAvailable } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 let initialized = false;
 /** Fetch/instantiate the web-target engine; custom bytes, module or URL are supported. */
@@ -34,6 +34,13 @@ export function canonicalSha256(value) {
 export function renderTemplates(values, templates) {
     return renderTemplatesOf(wasm())(JSON.stringify(values), JSON.stringify(templates));
 }
+/** The normative text export: an artifact envelope as RFC 5234 ABNF
+ * (`"abnf"`) or W3C XML EBNF (`"ebnf"`) through the initialized engine --
+ * the grammar document published beside the artifact. Throws when the
+ * engine predates the door or a construct no dialect spells. */
+export function exportText(envelopeJson, format) {
+    return exportTextOf(wasm())(envelopeJson, format);
+}
 export class PargRuntime extends PargRuntimeCore {
     /** `source` is the artifact's JSON text, or its packed bytes (format
      * v2, engine >= 1.7.0): one digest over the bytes verifies it, and an
@@ -55,6 +62,11 @@ export class PargRuntime extends PargRuntimeCore {
      * reverse-writer ABI (engine >= 1.8.1). */
     static canonicalAvailable() {
         return canonicalAvailable(wasm());
+    }
+    /** Whether the initialized engine carries the normative text export ABI
+     * (`exportText`; newer than 1.8.4). */
+    static textExportAvailable() {
+        return textExportAvailable(wasm());
     }
     /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */
     async compiledFrom(source) {

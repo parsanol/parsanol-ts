@@ -35,9 +35,20 @@ export declare function canonicalSha256(value: unknown): string;
  * captures do not carry: the writer never drops a value silently.
  */
 export declare function renderTemplates(values: unknown, templates: Record<string, string>): string;
-import { PargRuntimeCore, type ArtifactSource } from "./runtime-core.js";
+/**
+ * The normative text export: an artifact envelope (`envelopeJson`) rendered
+ * as RFC 5234 ABNF (`"abnf"`) or W3C XML EBNF (`"ebnf"`) -- the grammar
+ * document published beside the artifact, carrying its `##` doc comments and
+ * a header pinning the artifact checksum. A pure function of the envelope:
+ * the same artifact bytes render the same text.
+ *
+ * @throws when the engine predates the door, or a construct no dialect
+ * spells: the construct is named, never silently dropped.
+ */
+export declare function exportText(envelopeJson: string, format: TextFormat): string;
+import { PargRuntimeCore, type ArtifactSource, type TextFormat } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
-export type { FieldRequirement, EntrySchema, Schema, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
+export type { FieldRequirement, EntrySchema, Schema, TextFormat, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
 /** Node entry: preserves synchronous WASM initialization and filesystem helpers. */
 export declare class PargRuntime extends PargRuntimeCore {
     /** `source` is the artifact's JSON text, or its packed bytes (format
@@ -55,6 +66,9 @@ export declare class PargRuntime extends PargRuntimeCore {
     /** Whether the vendored engine carries the canonical-gate and
      * reverse-writer ABI (parsanol >= 1.8.1). */
     static canonicalAvailable(): boolean;
+    /** Whether the vendored engine carries the normative text export ABI
+     * (`exportText`; newer than 1.8.4). */
+    static textExportAvailable(): boolean;
     /** True when this artifact was compiled from `source` (the current .parg
      * revision). The compiler bakes a bare hex digest; artifacts without the
      * field answer false — unverifiable rather than fresh. */

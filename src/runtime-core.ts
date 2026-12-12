@@ -21,7 +21,14 @@ export interface WasmModule {
   readonly canonicalSha256?: (valueJson: string) => string;
   /** The reverse writer: a value map through its emission templates. */
   readonly renderTemplates?: (valuesJson: string, templatesJson: string) => string;
+  /** The normative text export: an artifact envelope as RFC 5234 ABNF or
+   * W3C XML EBNF, JSON text in and grammar text out (parsanol-rs#902; the
+   * first engine release carrying it is newer than 1.8.4). */
+  readonly exportText?: (envelopeJson: string, format: string) => string;
 }
+
+/** The normative text dialects: RFC 5234 ABNF, or the W3C XML EBNF. */
+export type TextFormat = "abnf" | "ebnf";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PargArtifactJs = any;
@@ -95,6 +102,22 @@ export function renderTemplatesOf(
 ): (valuesJson: string, templatesJson: string) => string {
   const call = module.renderTemplates;
   if (typeof call !== "function") throw new Error(CANONICAL_ABI_MISSING);
+  return call.bind(module);
+}
+
+export const TEXT_EXPORT_ABI_MISSING =
+  "the loaded engine predates the normative text export (parsanol-rs#902; newer than 1.8.4)";
+
+/** Whether the engine carries the normative text export ABI
+ * (`exportText`). */
+export function textExportAvailable(module: WasmModule): boolean {
+  return typeof module.exportText === "function";
+}
+
+/** `exportText` bound to one engine instance. */
+export function exportTextOf(module: WasmModule): (envelopeJson: string, format: string) => string {
+  const call = module.exportText;
+  if (typeof call !== "function") throw new Error(TEXT_EXPORT_ABI_MISSING);
   return call.bind(module);
 }
 
@@ -476,6 +499,27 @@ export class PargRuntimeCore {
   /** Run the artifact's embedded tests; empty list means green. */
   runTests(): string[] {
     return JSON.parse(this.native(artifact => artifact.runTests())) as string[];
+  }
+
+  /** The normative grammar text of this artifact: `format` is "abnf" (RFC
+   * 5234 with RFC 7405 %i/%s strings) or "ebnf" (the W3C XML notation) --
+   * the document published beside the artifact, carrying its `##` doc
+   * comments and a header pinning the artifact checksum. A pure function of
+   * the envelope: the same artifact renders the same text, a packed load
+   * included (its whole envelope materializes here). The engine renders it
+   * -- no grammar text is assembled on this side.
+   *
+   * @throws when the engine predates the door, or a construct no dialect
+   * spells: the construct is named, never silently dropped.
+   */
+  exportText(format: TextFormat): string {
+    const engine = this.engine();
+    try {
+      return exportTextOf(engine)(JSON.stringify(this.wholeEnvelope()), format);
+    } catch (error) {
+      if (this.resetEngine && isEngineTrap(error)) this.resetEngine(this.module);
+      throw error;
+    }
   }
 }
 
