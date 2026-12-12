@@ -12,7 +12,13 @@ export interface WasmModule {
     readonly canonicalSha256?: (valueJson: string) => string;
     /** The reverse writer: a value map through its emission templates. */
     readonly renderTemplates?: (valuesJson: string, templatesJson: string) => string;
+    /** The normative text export: an artifact envelope as RFC 5234 ABNF or
+     * W3C XML EBNF, JSON text in and grammar text out (parsanol-rs#902; the
+     * first engine release carrying it is newer than 1.8.4). */
+    readonly exportText?: (envelopeJson: string, format: string) => string;
 }
+/** The normative text dialects: RFC 5234 ABNF, or the W3C XML EBNF. */
+export type TextFormat = "abnf" | "ebnf";
 type PargArtifactJs = any;
 /** The packed artifact's magic (format v2): the ASCII bytes `PARGBIN1`. */
 export declare const PACKED_MAGIC: Uint8Array<ArrayBuffer>;
@@ -34,6 +40,12 @@ export declare function canonicalJsonOf(module: WasmModule): (valueJson: string)
 export declare function canonicalSha256Of(module: WasmModule): (valueJson: string) => string;
 /** `renderTemplates` bound to one engine instance. */
 export declare function renderTemplatesOf(module: WasmModule): (valuesJson: string, templatesJson: string) => string;
+export declare const TEXT_EXPORT_ABI_MISSING = "the loaded engine predates the normative text export (parsanol-rs#902; newer than 1.8.4)";
+/** Whether the engine carries the normative text export ABI
+ * (`exportText`). */
+export declare function textExportAvailable(module: WasmModule): boolean;
+/** `exportText` bound to one engine instance. */
+export declare function exportTextOf(module: WasmModule): (envelopeJson: string, format: string) => string;
 /** A native rule-recursion resource guard, distinct from syntax refusal. */
 export declare class RecursionLimitExceeded extends Error {
     readonly depth: number;
@@ -194,6 +206,18 @@ export declare class PargRuntimeCore {
     deriveString(input: string, name: string): string | null;
     /** Run the artifact's embedded tests; empty list means green. */
     runTests(): string[];
+    /** The normative grammar text of this artifact: `format` is "abnf" (RFC
+     * 5234 with RFC 7405 %i/%s strings) or "ebnf" (the W3C XML notation) --
+     * the document published beside the artifact, carrying its `##` doc
+     * comments and a header pinning the artifact checksum. A pure function of
+     * the envelope: the same artifact renders the same text, a packed load
+     * included (its whole envelope materializes here). The engine renders it
+     * -- no grammar text is assembled on this side.
+     *
+     * @throws when the engine predates the door, or a construct no dialect
+     * spells: the construct is named, never silently dropped.
+     */
+    exportText(format: TextFormat): string;
 }
 /** F6 v1 derive evaluator: {field} interpolates from the bound map. */
 export declare function deriveTemplate(derive: Record<string, string>, name: string, bound: Record<string, unknown>): string;

@@ -100,6 +100,26 @@ export function renderTemplates(values: unknown, templates: Record<string, strin
   }
 }
 
+/**
+ * The normative text export: an artifact envelope (`envelopeJson`) rendered
+ * as RFC 5234 ABNF (`"abnf"`) or W3C XML EBNF (`"ebnf"`) -- the grammar
+ * document published beside the artifact, carrying its `##` doc comments and
+ * a header pinning the artifact checksum. A pure function of the envelope:
+ * the same artifact bytes render the same text.
+ *
+ * @throws when the engine predates the door, or a construct no dialect
+ * spells: the construct is named, never silently dropped.
+ */
+export function exportText(envelopeJson: string, format: TextFormat): string {
+  const engine = wasm();
+  try {
+    return exportTextOf(engine)(envelopeJson, format);
+  } catch (error) {
+    if (isEngineTrap(error)) resetWasm(engine);
+    throw error;
+  }
+}
+
 /** Walk up from this module to the package root (which holds package.json). */
 const packageRootCache = (() => {
   let dir = dirname(fileURLToPath(import.meta.url));
@@ -142,9 +162,9 @@ function resetWasm(engine: WasmModule): void {
 }
 
 
-import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, renderTemplatesOf, type ArtifactSource, type WasmModule } from "./runtime-core.js";
+import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportTextOf, renderTemplatesOf, textExportAvailable, type ArtifactSource, type TextFormat, type WasmModule } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
-export type { FieldRequirement, EntrySchema, Schema, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
+export type { FieldRequirement, EntrySchema, Schema, TextFormat, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
 
 /** Node entry: preserves synchronous WASM initialization and filesystem helpers. */
 export class PargRuntime extends PargRuntimeCore {
@@ -173,6 +193,12 @@ export class PargRuntime extends PargRuntimeCore {
    * reverse-writer ABI (parsanol >= 1.8.1). */
   static canonicalAvailable(): boolean {
     return canonicalAvailable(wasm());
+  }
+
+  /** Whether the vendored engine carries the normative text export ABI
+   * (`exportText`; newer than 1.8.4). */
+  static textExportAvailable(): boolean {
+    return textExportAvailable(wasm());
   }
 
   /** True when this artifact was compiled from `source` (the current .parg
