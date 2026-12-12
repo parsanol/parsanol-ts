@@ -201,6 +201,20 @@ export class WasmParser {
 }
 
 /**
+ * RFC 8785 (JCS) canonical JSON of a value tree (JSON text in, canonical
+ * text out): object keys sorted by UTF-16 code unit, no whitespace,
+ * floats in the ECMAScript spelling — the cross-runtime canonical form
+ * every runtime reproduces for the same value map.
+ */
+export function canonicalJson(value_json: string): string;
+
+/**
+ * The lowercase hex sha256 of `canonicalJson`: the canonical gate a
+ * runtime checks its own value map against.
+ */
+export function canonicalSha256(value_json: string): string;
+
+/**
  * Compile PARG source to a checksummed artifact — the playground's
  * compiler-in-the-browser (site#19). Single-file grammars: `use`
  * imports have no filesystem here and reject with the merge error.
@@ -219,6 +233,15 @@ export function packArtifact(artifact_json: string): Uint8Array;
  * `packArtifact` produced. An entry's grammar decodes on its first use.
  */
 export function packedArtifactFromBytes(bytes: Uint8Array | number[]): PargArtifactJs;
+
+/**
+ * The reverse writer: a value map (`values_json`) rendered through the
+ * emission templates keyed by its attributes (`templates_json`, the
+ * object `{"attribute": "{field} ..."`), in the map's own order. A value
+ * with no template, or a template naming an absent field, throws — the
+ * writer never drops a value silently.
+ */
+export function renderTemplates(values_json: string, templates_json: string): string;
 
 /**
  * Install the panic hook (better panic messages in the console).
@@ -247,53 +270,10 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly parsanol_c_last_error: () => number;
-    readonly parsanol_c_parse: (a: bigint, b: number, c: number, d: number) => number;
-    readonly parsanol_c_parse_len: (a: bigint, b: number, c: number, d: number, e: number) => number;
-    readonly parsanol_c_register: (a: number) => bigint;
-    readonly parsanol_c_release: (a: bigint) => void;
-    readonly parsanol_grammar_atom_count: (a: number) => number;
-    readonly parsanol_grammar_free: (a: number) => void;
-    readonly parsanol_grammar_new: (a: number) => number;
-    readonly parsanol_grammar_new_with_error: (a: number, b: number) => number;
-    readonly parsanol_grammar_root: (a: number) => number;
-    readonly parsanol_mask_free: (a: number) => void;
-    readonly parsanol_mask_open: (a: number, b: number, c: number) => number;
-    readonly parsanol_mask_step: (a: number, b: number, c: number, d: number, e: number) => number;
-    readonly parsanol_parg_apply_bindings: (a: number, b: number, c: number) => number;
-    readonly parsanol_parg_artifact_envelope_json: (a: number) => number;
-    readonly parsanol_parg_artifact_free: (a: number) => void;
-    readonly parsanol_parg_artifact_load: (a: number, b: number) => number;
-    readonly parsanol_parg_artifact_parse_and_bind: (a: number, b: number, c: number) => number;
-    readonly parsanol_parg_artifact_prepare: (a: number, b: number) => number;
-    readonly parsanol_parg_artifact_small_envelope_json: (a: number) => number;
-    readonly parsanol_parg_error: (a: number, b: number) => number;
-    readonly parsanol_parg_error_prepared: (a: number, b: number) => number;
-    readonly parsanol_parg_export: (a: number, b: number, c: number) => number;
-    readonly parsanol_parg_free: (a: number) => void;
-    readonly parsanol_parg_generate: (a: number, b: number, c: number) => number;
-    readonly parsanol_parg_grammar_free: (a: number) => void;
-    readonly parsanol_parg_grammar_prepare: (a: number) => number;
-    readonly parsanol_parg_pack: (a: number, b: number) => number;
-    readonly parsanol_parg_pack_free: (a: number, b: number) => void;
-    readonly parsanol_parg_parse: (a: number, b: number) => number;
-    readonly parsanol_parg_parse_and_bind: (a: number, b: number, c: number) => number;
-    readonly parsanol_parg_parse_prepared: (a: number, b: number) => number;
-    readonly parsanol_parg_parse_recovering: (a: number, b: number, c: number) => number;
-    readonly parsanol_parg_parse_with_compatibility: (a: number, b: number, c: number, d: number) => number;
-    readonly parsanol_parg_parse_with_reporter: (a: number, b: number, c: number, d: number, e: number) => number;
-    readonly parsanol_parse: (a: number, b: number, c: number) => number;
-    readonly parsanol_parse_end_pos: (a: number, b: number) => number;
-    readonly parsanol_parse_simple: (a: number, b: number) => number;
-    readonly parsanol_result_ast_json: (a: number) => number;
-    readonly parsanol_result_end_pos: (a: number) => number;
-    readonly parsanol_result_error: (a: number) => number;
-    readonly parsanol_result_free: (a: number) => void;
-    readonly parsanol_result_success: (a: number) => number;
-    readonly parsanol_version: () => number;
-    readonly parsanol_string_free: (a: number) => void;
     readonly __wbg_pargartifactjs_free: (a: number, b: number) => void;
     readonly __wbg_wasmparser_free: (a: number, b: number) => void;
+    readonly canonicalJson: (a: number, b: number) => [number, number, number, number];
+    readonly canonicalSha256: (a: number, b: number) => [number, number, number, number];
     readonly compileSource: (a: number, b: number) => [number, number, number, number];
     readonly packArtifact: (a: number, b: number) => [number, number, number, number];
     readonly packedArtifactFromBytes: (a: number, b: number) => [number, number, number];
@@ -316,6 +296,7 @@ export interface InitOutput {
     readonly pargartifactjs_schemaTypescript: (a: number) => [number, number, number];
     readonly pargartifactjs_semanticsHash: (a: number) => any;
     readonly pargartifactjs_smallEnvelopeJson: (a: number) => [number, number];
+    readonly renderTemplates: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly setPanicHook: () => void;
     readonly wasmParserFromPackedArtifact: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wasmparser_fromArtifact: (a: number, b: number, c: number, d: number) => [number, number, number];
@@ -324,6 +305,54 @@ export interface InitOutput {
     readonly wasmparser_parse: (a: number, b: number, c: number) => [number, number, number];
     readonly wasmparser_parse_flat: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wasmparser_parse_json: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly parsanol_c_last_error: () => number;
+    readonly parsanol_c_parse: (a: bigint, b: number, c: number, d: number) => number;
+    readonly parsanol_c_parse_len: (a: bigint, b: number, c: number, d: number, e: number) => number;
+    readonly parsanol_c_register: (a: number) => bigint;
+    readonly parsanol_c_release: (a: bigint) => void;
+    readonly parsanol_grammar_atom_count: (a: number) => number;
+    readonly parsanol_grammar_free: (a: number) => void;
+    readonly parsanol_grammar_new: (a: number) => number;
+    readonly parsanol_grammar_new_with_error: (a: number, b: number) => number;
+    readonly parsanol_grammar_root: (a: number) => number;
+    readonly parsanol_mask_free: (a: number) => void;
+    readonly parsanol_mask_open: (a: number, b: number, c: number) => number;
+    readonly parsanol_mask_step: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly parsanol_parg_apply_bindings: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_artifact_envelope_json: (a: number) => number;
+    readonly parsanol_parg_artifact_free: (a: number) => void;
+    readonly parsanol_parg_artifact_load: (a: number, b: number) => number;
+    readonly parsanol_parg_artifact_parse_and_bind: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_artifact_prepare: (a: number, b: number) => number;
+    readonly parsanol_parg_artifact_small_envelope_json: (a: number) => number;
+    readonly parsanol_parg_canonical_json: (a: number) => number;
+    readonly parsanol_parg_canonical_sha256: (a: number) => number;
+    readonly parsanol_parg_error: (a: number, b: number) => number;
+    readonly parsanol_parg_error_prepared: (a: number, b: number) => number;
+    readonly parsanol_parg_export: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_free: (a: number) => void;
+    readonly parsanol_parg_generate: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_grammar_free: (a: number) => void;
+    readonly parsanol_parg_grammar_prepare: (a: number) => number;
+    readonly parsanol_parg_pack: (a: number, b: number) => number;
+    readonly parsanol_parg_pack_free: (a: number, b: number) => void;
+    readonly parsanol_parg_parse: (a: number, b: number) => number;
+    readonly parsanol_parg_parse_and_bind: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_parse_prepared: (a: number, b: number) => number;
+    readonly parsanol_parg_parse_recovering: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_parse_with_compatibility: (a: number, b: number, c: number, d: number) => number;
+    readonly parsanol_parg_parse_with_reporter: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly parsanol_parg_render_templates: (a: number, b: number) => number;
+    readonly parsanol_parse: (a: number, b: number, c: number) => number;
+    readonly parsanol_parse_end_pos: (a: number, b: number) => number;
+    readonly parsanol_parse_simple: (a: number, b: number) => number;
+    readonly parsanol_result_ast_json: (a: number) => number;
+    readonly parsanol_result_end_pos: (a: number) => number;
+    readonly parsanol_result_error: (a: number) => number;
+    readonly parsanol_result_free: (a: number) => void;
+    readonly parsanol_result_success: (a: number) => number;
+    readonly parsanol_version: () => number;
+    readonly parsanol_string_free: (a: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
