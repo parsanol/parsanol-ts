@@ -201,6 +201,20 @@ export class WasmParser {
 }
 
 /**
+ * RFC 8785 (JCS) canonical JSON of a value tree (JSON text in, canonical
+ * text out): object keys sorted by UTF-16 code unit, no whitespace,
+ * floats in the ECMAScript spelling — the cross-runtime canonical form
+ * every runtime reproduces for the same value map.
+ */
+export function canonicalJson(value_json: string): string;
+
+/**
+ * The lowercase hex sha256 of `canonicalJson`: the canonical gate a
+ * runtime checks its own value map against.
+ */
+export function canonicalSha256(value_json: string): string;
+
+/**
  * Compile PARG source to a checksummed artifact — the playground's
  * compiler-in-the-browser (site#19). Single-file grammars: `use`
  * imports have no filesystem here and reject with the merge error.
@@ -219,6 +233,15 @@ export function packArtifact(artifact_json: string): Uint8Array;
  * `packArtifact` produced. An entry's grammar decodes on its first use.
  */
 export function packedArtifactFromBytes(bytes: Uint8Array | number[]): PargArtifactJs;
+
+/**
+ * The reverse writer: a value map (`values_json`) rendered through the
+ * emission templates keyed by its attributes (`templates_json`, the
+ * object `{"attribute": "{field} ..."`), in the map's own order. A value
+ * with no template, or a template naming an absent field, throws — the
+ * writer never drops a value silently.
+ */
+export function renderTemplates(values_json: string, templates_json: string): string;
 
 /**
  * Install the panic hook (better panic messages in the console).
