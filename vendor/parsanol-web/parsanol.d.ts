@@ -334,6 +334,8 @@ export interface InitOutput {
     readonly parsanol_parg_artifact_free: (a: number) => void;
     readonly parsanol_parg_artifact_load: (a: number, b: number) => number;
     readonly parsanol_parg_artifact_parse_and_bind: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_artifact_parse_recovering: (a: number, b: number, c: number) => number;
+    readonly parsanol_parg_artifact_parse_with_compatibility: (a: number, b: number, c: number, d: number) => number;
     readonly parsanol_parg_artifact_prepare: (a: number, b: number) => number;
     readonly parsanol_parg_artifact_small_envelope_json: (a: number) => number;
     readonly parsanol_parg_canonical_json: (a: number) => number;
