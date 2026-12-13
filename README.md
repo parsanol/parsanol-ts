@@ -44,15 +44,20 @@ rt.renderTemplates(bound, { identifier: "ISO {number}" });  // the writer (GetPu
 rt.exportText("abnf");            // the normative grammar document:
 rt.exportText("ebnf");            //   RFC 5234 (+RFC 7405) or W3C XML EBNF;
                                   //   an unspellable construct errors naming itself
+rt.export("xgrammar");            // constrained-decoding lowering ("xgrammar" | "llguidance")
+rt.export("llguidance", true);    //   recovery=true lowers declared resync patterns
+rt.generate("default", bound);    // graduated render-variant generation from a bound map
+rt.schemaTypescript();            // generated TypeScript interfaces for the bound entries
 ```
 
 `canonical*` sort keys by UTF-16 code unit and spell floats the
 ECMAScript way (`-0.0` -> `0`) — the same sha every runtime reproduces.
 `renderTemplates` refuses (never silently drops) a value with no
-template or a template naming an absent field. `PargRuntime.canonicalAvailable()`
-says whether the vendored engine carries the canonical ABI; `exportText`
-refuses with an explicit "predates" error on an older engine. The free
-functions (`canonicalJson(value)` etc.) work without an artifact.
+template or a template naming an absent field. `PargRuntime.canonicalAvailable()`,
+`PargRuntime.exportAvailable()`, and `PargRuntime.generateAvailable()` check
+whether the vendored engine carries each ABI; older engines refuse with an
+explicit "predates" error. The free functions (`canonicalJson`, `exportText`,
+`exportGrammar`, etc.) work without an artifact instance.
 
 ### Packed artifacts (format v2, engine >= 1.7.0)
 

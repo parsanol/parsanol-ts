@@ -46,9 +46,22 @@ export declare function renderTemplates(values: unknown, templates: Record<strin
  * spells: the construct is named, never silently dropped.
  */
 export declare function exportText(envelopeJson: string, format: TextFormat): string;
-import { PargRuntimeCore, type ArtifactSource, type TextFormat } from "./runtime-core.js";
+/**
+ * The constrained-decoding export of an artifact envelope: XGrammar's EBNF
+ * (`"xgrammar"`, `name ::= body`) or llguidance's Lark subset
+ * (`"llguidance"`, `name: body` behind a `start:` prologue). `recovery`
+ * lowers each declared resync pattern as an escape alternative at the
+ * repetition spine. A pure function of the envelope: the same artifact bytes
+ * lower to the same text.
+ *
+ * @throws when the engine predates the door, the target is unknown, or the
+ * grammar holds a construct the target cannot spell: it is named, never
+ * silently dropped.
+ */
+export declare function exportGrammar(envelopeJson: string, target: ExportTarget, recovery?: boolean): string;
+import { PargRuntimeCore, type ArtifactSource, type ExportTarget, type TextFormat } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
-export type { FieldRequirement, EntrySchema, Schema, TextFormat, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
+export type { FieldRequirement, EntrySchema, Schema, TextFormat, ExportTarget, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
 /** Node entry: preserves synchronous WASM initialization and filesystem helpers. */
 export declare class PargRuntime extends PargRuntimeCore {
     /** `source` is the artifact's JSON text, or its packed bytes (format
@@ -69,6 +82,12 @@ export declare class PargRuntime extends PargRuntimeCore {
     /** Whether the vendored engine carries the normative text export ABI
      * (`exportText`; newer than 1.8.4). */
     static textExportAvailable(): boolean;
+    /** Whether the vendored engine carries the constrained-decoding export
+     * (`export`; parsanol >= 0.20.16). */
+    static exportAvailable(): boolean;
+    /** Whether the vendored engine carries the render generation path
+     * (`generate`; parsanol >= 0.20.19). */
+    static generateAvailable(): boolean;
     /** True when this artifact was compiled from `source` (the current .parg
      * revision). The compiler bakes a bare hex digest; artifacts without the
      * field answer false — unverifiable rather than fresh. */

@@ -19,6 +19,9 @@ export interface WasmModule {
 }
 /** The normative text dialects: RFC 5234 ABNF, or the W3C XML EBNF. */
 export type TextFormat = "abnf" | "ebnf";
+/** The constrained-decoding targets: XGrammar's EBNF dialect, or llguidance's
+ * Lark subset. */
+export type ExportTarget = "xgrammar" | "llguidance";
 type PargArtifactJs = any;
 /** The packed artifact's magic (format v2): the ASCII bytes `PARGBIN1`. */
 export declare const PACKED_MAGIC: Uint8Array<ArrayBuffer>;
@@ -46,6 +49,22 @@ export declare const TEXT_EXPORT_ABI_MISSING = "the loaded engine predates the n
 export declare function textExportAvailable(module: WasmModule): boolean;
 /** `exportText` bound to one engine instance. */
 export declare function exportTextOf(module: WasmModule): (envelopeJson: string, format: string) => string;
+export declare const CONSTRAINED_EXPORT_ABI_MISSING = "the loaded engine predates the constrained-decoding export (parsanol >= 0.20.16)";
+/** Whether the engine's artifact carries the constrained-decoding export
+ * (`export`). */
+export declare function exportAvailable(module: WasmModule): boolean;
+/** The artifact's `export`, as a function of an artifact handle. */
+export declare function exportOf(module: WasmModule): (artifact: PargArtifactJs, target: string, recovery: boolean) => string;
+/** `exportGrammar` bound to one engine instance. The wasm carries the
+ * lowering as an artifact method only, so the envelope enters through a
+ * verified load: the artifact is built, lowered, and released here. */
+export declare function exportGrammarOf(module: WasmModule): (envelopeJson: string, target: string, recovery: boolean) => string;
+export declare const GENERATE_ABI_MISSING = "the loaded engine predates the render generation path (parsanol >= 0.20.19)";
+/** Whether the engine's artifact carries the render generation path
+ * (`generate`). */
+export declare function generateAvailable(module: WasmModule): boolean;
+/** The artifact's `generate`, as a function of an artifact handle. */
+export declare function generateOf(module: WasmModule): (artifact: PargArtifactJs, variant: string, modelJson: string) => string;
 /** A native rule-recursion resource guard, distinct from syntax refusal. */
 export declare class RecursionLimitExceeded extends Error {
     readonly depth: number;
@@ -218,6 +237,30 @@ export declare class PargRuntimeCore {
      * spells: the construct is named, never silently dropped.
      */
     exportText(format: TextFormat): string;
+    /** The constrained-decoding lowering of this artifact: `target`
+     * "xgrammar" (EBNF `name ::= body`) or "llguidance" (Lark `name: body`
+     * behind a `start:` prologue). `recovery` lowers each declared resync
+     * pattern as an escape alternative at the repetition spine. The engine
+     * lowers -- a packed load's whole envelope included.
+     *
+     * @throws when the engine predates the door, the target is unknown, or
+     * the grammar holds a construct the target cannot spell: it is named,
+     * never silently dropped.
+     */
+    export(target: ExportTarget, recovery?: boolean): string;
+    /** Emit a render variant against a bound attribute map -- the engine's
+     * graduated generation path, the lowering of the spec {@link render}
+     * interprets. `bound` crosses as JSON text; a field whose value is not a
+     * string, a number or a boolean emits nothing.
+     *
+     * @throws when the engine predates the door, or the artifact declares no
+     * such variant.
+     */
+    generate(variant: string, bound: Record<string, unknown>): string;
+    /** The binding-requirements schema ({@link schema}) as TypeScript source:
+     * one interface per entry, one property per bound field. Cards ending in
+     * `*` become arrays; `0..1` becomes nullable. */
+    schemaTypescript(): string;
 }
 /** F6 v1 derive evaluator: {field} interpolates from the bound map. */
 export declare function deriveTemplate(derive: Record<string, string>, name: string, bound: Record<string, unknown>): string;

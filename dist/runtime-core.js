@@ -72,6 +72,54 @@ export function exportTextOf(module) {
         throw new Error(TEXT_EXPORT_ABI_MISSING);
     return call.bind(module);
 }
+function artifactDoor(module, door) {
+    const prototype = module.PargArtifactJs.prototype;
+    return prototype?.[door];
+}
+export const CONSTRAINED_EXPORT_ABI_MISSING = "the loaded engine predates the constrained-decoding export (parsanol >= 0.20.16)";
+/** Whether the engine's artifact carries the constrained-decoding export
+ * (`export`). */
+export function exportAvailable(module) {
+    return typeof artifactDoor(module, "export") === "function";
+}
+/** The artifact's `export`, as a function of an artifact handle. */
+export function exportOf(module) {
+    const call = artifactDoor(module, "export");
+    if (typeof call !== "function")
+        throw new Error(CONSTRAINED_EXPORT_ABI_MISSING);
+    return (artifact, target, recovery) => call.call(artifact, target, recovery);
+}
+/** `exportGrammar` bound to one engine instance. The wasm carries the
+ * lowering as an artifact method only, so the envelope enters through a
+ * verified load: the artifact is built, lowered, and released here. */
+export function exportGrammarOf(module) {
+    const lower = exportOf(module);
+    return (envelopeJson, target, recovery) => {
+        const artifact = new module.PargArtifactJs(envelopeJson);
+        try {
+            return lower(artifact, target, recovery);
+        }
+        finally {
+            try {
+                artifact.free();
+            }
+            catch { /* a trap skipped the Rust drop; GC reclaims */ }
+        }
+    };
+}
+export const GENERATE_ABI_MISSING = "the loaded engine predates the render generation path (parsanol >= 0.20.19)";
+/** Whether the engine's artifact carries the render generation path
+ * (`generate`). */
+export function generateAvailable(module) {
+    return typeof artifactDoor(module, "generate") === "function";
+}
+/** The artifact's `generate`, as a function of an artifact handle. */
+export function generateOf(module) {
+    const call = artifactDoor(module, "generate");
+    if (typeof call !== "function")
+        throw new Error(GENERATE_ABI_MISSING);
+    return (artifact, variant, modelJson) => call.call(artifact, variant, modelJson);
+}
 /** A native rule-recursion resource guard, distinct from syntax refusal. */
 export class RecursionLimitExceeded extends Error {
     depth;
@@ -457,6 +505,36 @@ export class PargRuntimeCore {
                 this.resetEngine(this.module);
             throw error;
         }
+    }
+    /** The constrained-decoding lowering of this artifact: `target`
+     * "xgrammar" (EBNF `name ::= body`) or "llguidance" (Lark `name: body`
+     * behind a `start:` prologue). `recovery` lowers each declared resync
+     * pattern as an escape alternative at the repetition spine. The engine
+     * lowers -- a packed load's whole envelope included.
+     *
+     * @throws when the engine predates the door, the target is unknown, or
+     * the grammar holds a construct the target cannot spell: it is named,
+     * never silently dropped.
+     */
+    export(target, recovery = false) {
+        return this.native(artifact => exportOf(this.module)(artifact, target, recovery));
+    }
+    /** Emit a render variant against a bound attribute map -- the engine's
+     * graduated generation path, the lowering of the spec {@link render}
+     * interprets. `bound` crosses as JSON text; a field whose value is not a
+     * string, a number or a boolean emits nothing.
+     *
+     * @throws when the engine predates the door, or the artifact declares no
+     * such variant.
+     */
+    generate(variant, bound) {
+        return this.native(artifact => generateOf(this.module)(artifact, variant, JSON.stringify(bound)));
+    }
+    /** The binding-requirements schema ({@link schema}) as TypeScript source:
+     * one interface per entry, one property per bound field. Cards ending in
+     * `*` become arrays; `0..1` becomes nullable. */
+    schemaTypescript() {
+        return this.native(artifact => artifact.schemaTypescript());
     }
 }
 /** F6 v1 derive evaluator: {field} interpolates from the bound map. */

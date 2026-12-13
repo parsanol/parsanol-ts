@@ -121,6 +121,29 @@ export function exportText(envelopeJson, format) {
         throw error;
     }
 }
+/**
+ * The constrained-decoding export of an artifact envelope: XGrammar's EBNF
+ * (`"xgrammar"`, `name ::= body`) or llguidance's Lark subset
+ * (`"llguidance"`, `name: body` behind a `start:` prologue). `recovery`
+ * lowers each declared resync pattern as an escape alternative at the
+ * repetition spine. A pure function of the envelope: the same artifact bytes
+ * lower to the same text.
+ *
+ * @throws when the engine predates the door, the target is unknown, or the
+ * grammar holds a construct the target cannot spell: it is named, never
+ * silently dropped.
+ */
+export function exportGrammar(envelopeJson, target, recovery = false) {
+    const engine = wasm();
+    try {
+        return exportGrammarOf(engine)(envelopeJson, target, recovery);
+    }
+    catch (error) {
+        if (isEngineTrap(error))
+            resetWasm(engine);
+        throw error;
+    }
+}
 /** Walk up from this module to the package root (which holds package.json). */
 const packageRootCache = (() => {
     let dir = dirname(fileURLToPath(import.meta.url));
@@ -158,7 +181,7 @@ function resetWasm(engine) {
     wasmModule = null;
     delete require.cache[require.resolve(enginePath())];
 }
-import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportTextOf, renderTemplatesOf, textExportAvailable } from "./runtime-core.js";
+import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, renderTemplatesOf, textExportAvailable } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 /** Node entry: preserves synchronous WASM initialization and filesystem helpers. */
 export class PargRuntime extends PargRuntimeCore {
@@ -189,6 +212,16 @@ export class PargRuntime extends PargRuntimeCore {
      * (`exportText`; newer than 1.8.4). */
     static textExportAvailable() {
         return textExportAvailable(wasm());
+    }
+    /** Whether the vendored engine carries the constrained-decoding export
+     * (`export`; parsanol >= 0.20.16). */
+    static exportAvailable() {
+        return exportAvailable(wasm());
+    }
+    /** Whether the vendored engine carries the render generation path
+     * (`generate`; parsanol >= 0.20.19). */
+    static generateAvailable() {
+        return generateAvailable(wasm());
     }
     /** True when this artifact was compiled from `source` (the current .parg
      * revision). The compiler bakes a bare hex digest; artifacts without the
