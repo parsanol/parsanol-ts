@@ -30,6 +30,10 @@ export interface WasmModule {
 /** The normative text dialects: RFC 5234 ABNF, or the W3C XML EBNF. */
 export type TextFormat = "abnf" | "ebnf";
 
+/** The constrained-decoding targets: XGrammar's EBNF dialect, or llguidance's
+ * Lark subset. */
+export type ExportTarget = "xgrammar" | "llguidance";
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PargArtifactJs = any;
 
@@ -119,6 +123,77 @@ export function exportTextOf(module: WasmModule): (envelopeJson: string, format:
   const call = module.exportText;
   if (typeof call !== "function") throw new Error(TEXT_EXPORT_ABI_MISSING);
   return call.bind(module);
+}
+
+/** The artifact doors an engine may predate. wasm-bindgen places an
+ * instance method on the class prototype, so that is where presence is
+ * read -- no artifact is built to answer. */
+interface ArtifactDoors {
+  /** The constrained-decoding lowering (parsanol >= 0.20.16). */
+  export(target: string, recovery: boolean): string;
+  /** The render generation path (parsanol >= 0.20.19). */
+  generate(variant: string, modelJson: string): string;
+}
+
+function artifactDoor<K extends keyof ArtifactDoors>(
+  module: WasmModule,
+  door: K,
+): ArtifactDoors[K] | undefined {
+  const prototype = module.PargArtifactJs.prototype as Partial<ArtifactDoors> | undefined;
+  return prototype?.[door];
+}
+
+export const CONSTRAINED_EXPORT_ABI_MISSING =
+  "the loaded engine predates the constrained-decoding export (parsanol >= 0.20.16)";
+
+/** Whether the engine's artifact carries the constrained-decoding export
+ * (`export`). */
+export function exportAvailable(module: WasmModule): boolean {
+  return typeof artifactDoor(module, "export") === "function";
+}
+
+/** The artifact's `export`, as a function of an artifact handle. */
+export function exportOf(
+  module: WasmModule,
+): (artifact: PargArtifactJs, target: string, recovery: boolean) => string {
+  const call = artifactDoor(module, "export");
+  if (typeof call !== "function") throw new Error(CONSTRAINED_EXPORT_ABI_MISSING);
+  return (artifact, target, recovery) => call.call(artifact, target, recovery);
+}
+
+/** `exportGrammar` bound to one engine instance. The wasm carries the
+ * lowering as an artifact method only, so the envelope enters through a
+ * verified load: the artifact is built, lowered, and released here. */
+export function exportGrammarOf(
+  module: WasmModule,
+): (envelopeJson: string, target: string, recovery: boolean) => string {
+  const lower = exportOf(module);
+  return (envelopeJson, target, recovery) => {
+    const artifact = new module.PargArtifactJs(envelopeJson);
+    try {
+      return lower(artifact, target, recovery);
+    } finally {
+      try { artifact.free(); } catch { /* a trap skipped the Rust drop; GC reclaims */ }
+    }
+  };
+}
+
+export const GENERATE_ABI_MISSING =
+  "the loaded engine predates the render generation path (parsanol >= 0.20.19)";
+
+/** Whether the engine's artifact carries the render generation path
+ * (`generate`). */
+export function generateAvailable(module: WasmModule): boolean {
+  return typeof artifactDoor(module, "generate") === "function";
+}
+
+/** The artifact's `generate`, as a function of an artifact handle. */
+export function generateOf(
+  module: WasmModule,
+): (artifact: PargArtifactJs, variant: string, modelJson: string) => string {
+  const call = artifactDoor(module, "generate");
+  if (typeof call !== "function") throw new Error(GENERATE_ABI_MISSING);
+  return (artifact, variant, modelJson) => call.call(artifact, variant, modelJson);
 }
 
 /** A native rule-recursion resource guard, distinct from syntax refusal. */
@@ -520,6 +595,39 @@ export class PargRuntimeCore {
       if (this.resetEngine && isEngineTrap(error)) this.resetEngine(this.module);
       throw error;
     }
+  }
+
+  /** The constrained-decoding lowering of this artifact: `target`
+   * "xgrammar" (EBNF `name ::= body`) or "llguidance" (Lark `name: body`
+   * behind a `start:` prologue). `recovery` lowers each declared resync
+   * pattern as an escape alternative at the repetition spine. The engine
+   * lowers -- a packed load's whole envelope included.
+   *
+   * @throws when the engine predates the door, the target is unknown, or
+   * the grammar holds a construct the target cannot spell: it is named,
+   * never silently dropped.
+   */
+  export(target: ExportTarget, recovery = false): string {
+    return this.native(artifact => exportOf(this.module)(artifact, target, recovery));
+  }
+
+  /** Emit a render variant against a bound attribute map -- the engine's
+   * graduated generation path, the lowering of the spec {@link render}
+   * interprets. `bound` crosses as JSON text; a field whose value is not a
+   * string, a number or a boolean emits nothing.
+   *
+   * @throws when the engine predates the door, or the artifact declares no
+   * such variant.
+   */
+  generate(variant: string, bound: Record<string, unknown>): string {
+    return this.native(artifact => generateOf(this.module)(artifact, variant, JSON.stringify(bound)));
+  }
+
+  /** The binding-requirements schema ({@link schema}) as TypeScript source:
+   * one interface per entry, one property per bound field. Cards ending in
+   * `*` become arrays; `0..1` becomes nullable. */
+  schemaTypescript(): string {
+    return this.native(artifact => artifact.schemaTypescript());
   }
 }
 

@@ -1,7 +1,7 @@
 import type { InitInput } from "../vendor/parsanol-web/parsanol.js";
-import { PargRuntimeCore, type ArtifactSource, type TextFormat } from "./runtime-core.js";
+import { PargRuntimeCore, type ArtifactSource, type ExportTarget, type TextFormat } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
-export type { FieldRequirement, EntrySchema, Schema, TextFormat, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
+export type { FieldRequirement, EntrySchema, Schema, TextFormat, ExportTarget, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized } from "./runtime-core.js";
 /** Fetch/instantiate the web-target engine; custom bytes, module or URL are supported. */
 export declare function initialize(input?: InitInput | Promise<InitInput>): Promise<void>;
 export default initialize;
@@ -22,6 +22,12 @@ export declare function renderTemplates(values: unknown, templates: Record<strin
  * the grammar document published beside the artifact. Throws when the
  * engine predates the door or a construct no dialect spells. */
 export declare function exportText(envelopeJson: string, format: TextFormat): string;
+/** The constrained-decoding export of an artifact envelope: XGrammar's EBNF
+ * (`"xgrammar"`) or llguidance's Lark subset (`"llguidance"`), each declared
+ * resync pattern lowered as a spine escape alternative under `recovery`.
+ * Throws when the engine predates the door, the target is unknown, or a
+ * construct cannot be spelled: it is named, never silently dropped. */
+export declare function exportGrammar(envelopeJson: string, target: ExportTarget, recovery?: boolean): string;
 export declare class PargRuntime extends PargRuntimeCore {
     /** `source` is the artifact's JSON text, or its packed bytes (format
      * v2, engine >= 1.7.0): one digest over the bytes verifies it, and an
@@ -39,6 +45,12 @@ export declare class PargRuntime extends PargRuntimeCore {
     /** Whether the initialized engine carries the normative text export ABI
      * (`exportText`; newer than 1.8.4). */
     static textExportAvailable(): boolean;
+    /** Whether the initialized engine carries the constrained-decoding export
+     * (`export`; parsanol >= 0.20.16). */
+    static exportAvailable(): boolean;
+    /** Whether the initialized engine carries the render generation path
+     * (`generate`; parsanol >= 0.20.19). */
+    static generateAvailable(): boolean;
     /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */
     compiledFrom(source: string): Promise<boolean>;
     /** Load a checksummed artifact over HTTP and verify it: a packed

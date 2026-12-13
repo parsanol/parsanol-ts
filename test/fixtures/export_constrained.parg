@@ -1,0 +1,25 @@
+## The constrained-decoding fixture: one of each construct the two targets
+## spell differently -- a class, a literal, a choice, a bounded repetition,
+## an optional -- over a repetition spine, plus a declared resync.
+grammar Constrained version "1.0.0" edition 2 {
+  ## key = letters and digits.
+  key = 1*( %x61-7A / %x30-39 )
+  ## quoted = a double-quoted span without control bytes.
+  quoted = %x22 *( %x20-21 / %x23-7E ) %x22
+  ## plain = two to four digits.
+  plain = 2*4( %x30-39 )
+  value = quoted / plain
+  ## pair = a key, its value, and an optional semicolon.
+  pair = key "=" value [ ";" ]
+  document = 1*( pair )
+  ## Recovery: junk is any run of bytes below ";" up to a semicolon.
+  resync document = 1*( %x00-3B ) ";"
+  entry main: document
+
+  test main {
+    accept "a=12;"
+    accept "a=\"x y\";b=34"
+    reject "a=1;"
+    reject "=12;"
+  }
+}

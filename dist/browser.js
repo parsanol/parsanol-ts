@@ -1,6 +1,6 @@
 /** Browser entry backed by the target=web Parsanol engine. */
 import initWasm, * as webWasm from "../vendor/parsanol-web/parsanol.js";
-import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportTextOf, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf, textExportAvailable } from "./runtime-core.js";
+import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf, textExportAvailable } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
 let initialized = false;
 /** Fetch/instantiate the web-target engine; custom bytes, module or URL are supported. */
@@ -41,6 +41,14 @@ export function renderTemplates(values, templates) {
 export function exportText(envelopeJson, format) {
     return exportTextOf(wasm())(envelopeJson, format);
 }
+/** The constrained-decoding export of an artifact envelope: XGrammar's EBNF
+ * (`"xgrammar"`) or llguidance's Lark subset (`"llguidance"`), each declared
+ * resync pattern lowered as a spine escape alternative under `recovery`.
+ * Throws when the engine predates the door, the target is unknown, or a
+ * construct cannot be spelled: it is named, never silently dropped. */
+export function exportGrammar(envelopeJson, target, recovery = false) {
+    return exportGrammarOf(wasm())(envelopeJson, target, recovery);
+}
 export class PargRuntime extends PargRuntimeCore {
     /** `source` is the artifact's JSON text, or its packed bytes (format
      * v2, engine >= 1.7.0): one digest over the bytes verifies it, and an
@@ -67,6 +75,16 @@ export class PargRuntime extends PargRuntimeCore {
      * (`exportText`; newer than 1.8.4). */
     static textExportAvailable() {
         return textExportAvailable(wasm());
+    }
+    /** Whether the initialized engine carries the constrained-decoding export
+     * (`export`; parsanol >= 0.20.16). */
+    static exportAvailable() {
+        return exportAvailable(wasm());
+    }
+    /** Whether the initialized engine carries the render generation path
+     * (`generate`; parsanol >= 0.20.19). */
+    static generateAvailable() {
+        return generateAvailable(wasm());
     }
     /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */
     async compiledFrom(source) {
