@@ -18,13 +18,14 @@ for (const [host, Runtime] of [["node", PargRuntime], ["web", BrowserRuntime]] a
     it("allows an explicit larger budget without changing later default calls", () => {
       const rt = new Runtime(artifact);
       try {
-        assert.throws(() => rt.parseShape(nested(400)), CallDepthLimitExceeded);
-        // The engine 1.5.22 frame diet folded the named-dispatch chain
-        // (one wasm frame less per grammar level), so 400 recurses on
-        // both tiers while the default budget refuses it; the ceiling
-        // stays host-dependent beyond that.
-        assert.equal(rt.parseShapeWithCallDepth(nested(400), "strict", "default", 8192).ok, true);
-        assert.throws(() => rt.parseShape(nested(400)), CallDepthLimitExceeded);
+        assert.throws(() => rt.parseShape(nested(300)), CallDepthLimitExceeded);
+        // An explicit 8192 budget recurses 300 nested levels on both
+        // tiers while the default budget refuses it. The ceiling stays
+        // host-dependent beyond that: the rs#1010 rule-path tracking
+        // adds one native frame per grammar level, moving the V8 stack
+        // ceiling from ~400 to ~350.
+        assert.equal(rt.parseShapeWithCallDepth(nested(300), "strict", "default", 8192).ok, true);
+        assert.throws(() => rt.parseShape(nested(300)), CallDepthLimitExceeded);
         assert.throws(() => rt.parseShapeWithCallDepth(nested(2), "strict", "default", 1), CallDepthLimitExceeded);
         assert.equal(rt.parseShapeWithCallDepth("x", "strict", "default", 8192).ok, true);
       } finally { rt.artifact.free(); }
