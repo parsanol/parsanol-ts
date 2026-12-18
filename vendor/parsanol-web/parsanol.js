@@ -213,6 +213,33 @@ export class PargArtifactJs {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * Structured parse diagnostic (rs#1010): `{"ok": true, "shape": ...}`
+     * on acceptance, `{"ok": false, "diagnostic": {code, offset, line,
+     * column, expected, rule_path, message, severity}}` on a syntax
+     * rejection. Runtime aborts still throw.
+     * @param {string} entry
+     * @param {string} input
+     * @returns {string}
+     */
+    parseShapeDiagnostic(entry, input) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(entry, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.pargartifactjs_parseShapeDiagnostic(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
      * Best-effort recovery (TODO.sota/1): success returns
      * `{"ok": true, "shape": ...}`; failure returns
      * `{"ok": false, "captures": ..., "error": ..., "consumed_upto"}`.

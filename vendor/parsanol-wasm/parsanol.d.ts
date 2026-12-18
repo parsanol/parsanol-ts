@@ -65,6 +65,13 @@ export class PargArtifactJs {
      */
     parseAndBind(entry: string, input: string): string;
     /**
+     * Structured parse diagnostic (rs#1010): `{"ok": true, "shape": ...}`
+     * on acceptance, `{"ok": false, "diagnostic": {code, offset, line,
+     * column, expected, rule_path, message, severity}}` on a syntax
+     * rejection. Runtime aborts still throw.
+     */
+    parseShapeDiagnostic(entry: string, input: string): string;
+    /**
      * Best-effort recovery (TODO.sota/1): success returns
      * `{"ok": true, "shape": ...}`; failure returns
      * `{"ok": false, "captures": ..., "error": ..., "consumed_upto"}`.
