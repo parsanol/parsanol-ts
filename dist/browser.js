@@ -1,7 +1,7 @@
 /** Browser entry backed by the target=web Parsanol engine. */
 import initWasm, * as webWasm from "../vendor/parsanol-web/parsanol.js";
 import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf, textExportAvailable } from "./runtime-core.js";
-export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded } from "./runtime-core.js";
+export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded, SchemaVersionError, validateSchemaVersion, SUPPORTED_SCHEMA_MAJOR } from "./runtime-core.js";
 let initialized = false;
 /** Fetch/instantiate the web-target engine; custom bytes, module or URL are supported. */
 export async function initialize(input) {

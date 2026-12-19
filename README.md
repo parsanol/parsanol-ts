@@ -143,6 +143,35 @@ const r = rt.parseShapeRecovering("ab 4");
 The strict `parseShape` contract is unchanged; recovery is the
 editors-and-linters answer.
 
+## Structured parse diagnostics (engine >= 1.8.16)
+
+`parseShapeDiagnostic` returns the machine-readable diagnostic every
+runtime agrees on (rs#1010): `{ ok: true, shape }` on acceptance, or
+`{ ok: false, diagnostic }` with `code`, `offset`, `line`, `column`,
+`expected`, `rule_path`, `message` and `severity` on a syntax rejection.
+Resource aborts still throw typed errors.
+
+```ts
+const got = rt.parseShapeDiagnostic("xy:?");
+// { ok: false,
+//   diagnostic: { code: "unexpected_token", offset: 3, line: 1, column: 4,
+//                 expected: ["';'"], rule_path: ["main", "pair"], ... } }
+```
+
+## Schema version and state atoms
+
+An artifact's explicit `schema_version` is validated at load (rs#1007):
+absent or null is a legacy artifact; a present field must be
+`MAJOR.MINOR.PATCH` with major 1. Anything else throws
+`SchemaVersionError`.
+
+Dynamic artifacts whose runtime state uses the portable state atoms
+(`set`/`state`/`switch`, `push`/`pop`/`peek`/`shift`, `inc`/`dec`/`count`,
+`copy`/`eq`) parse through the wasm engine like any other artifact.
+Host-only artifacts (`host_only: true`, carrying `customs` — Ruby custom
+atom bindings) still reject at the boundary with the Ruby-runtime
+routing answer.
+
 ## Vendored engine freshness
 
 `vendor/parsanol-wasm/BUILT_FROM` records the parsanol-rs commit the
