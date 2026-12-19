@@ -61,11 +61,20 @@ function withChecksum(envelope: Record<string, unknown>): string {
 }
 
 describe("PargRuntime", () => {
-  it("rejects a dynamic artifact at the boundary (parsanol-ruby#129)", () => {
+  it("accepts a dynamic state-atom artifact (state atoms are portable; parsanol-ruby#129)", () => {
     const dynamic = JSON.parse(syntheticArtifact());
     dynamic.dynamic = true;
+    const rt = new PargRuntime(withChecksum(dynamic));
+    assert.notEqual(rt.parseShape("ab"), undefined);
+  });
+
+  it("rejects a host-only custom-atom artifact at the boundary (parsanol-ruby#129)", () => {
+    const hostOnly = JSON.parse(syntheticArtifact());
+    hostOnly.dynamic = true;
+    hostOnly.host_only = true;
+    hostOnly.customs = { custom_x: "X" };
     assert.throws(
-      () => new PargRuntime(JSON.stringify(dynamic)),
+      () => new PargRuntime(withChecksum(hostOnly)),
       /parsanol-ruby#129/i,
     );
   });

@@ -172,6 +172,36 @@ function nativeResource(value) {
     return null;
 }
 function rethrowNative(error) { throw nativeResource(error) ?? error; }
+/** The envelope's explicit schema version (rs#1007 / ruby#650): absent or
+ * null is a legacy artifact (accepted); present must be MAJOR.MINOR.PATCH
+ * whose major this runtime loads. */
+export const SUPPORTED_SCHEMA_MAJOR = 1;
+const SCHEMA_VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
+/** The artifact declares a schema_version this runtime cannot load. */
+export class SchemaVersionError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = "SchemaVersionError";
+    }
+}
+/** Reject an artifact schema_version this runtime does not load: mirrors
+ * the engine's check (rs#1007) and the Ruby/Python loaders. */
+export function validateSchemaVersion(schemaVersion) {
+    if (schemaVersion === undefined || schemaVersion === null)
+        return;
+    const match = typeof schemaVersion === "string"
+        ? SCHEMA_VERSION_PATTERN.exec(schemaVersion)
+        : null;
+    if (match === null) {
+        throw new SchemaVersionError(`artifact schema_version ${JSON.stringify(schemaVersion)} is malformed ` +
+            `(want MAJOR.MINOR.PATCH; this runtime supports ${SUPPORTED_SCHEMA_MAJOR}.x.y)`);
+    }
+    if (Number(match[1]) !== SUPPORTED_SCHEMA_MAJOR) {
+        throw new SchemaVersionError(`artifact schema_version ${JSON.stringify(schemaVersion)} is not supported ` +
+            `by this runtime (supports ${SUPPORTED_SCHEMA_MAJOR}.x.y) — ` +
+            "upgrade parsanol or recompile the grammar");
+    }
+}
 /** A host stack overflow (RangeError) or wasm trap (RuntimeError) inside a
  * native call. A trap unwinds the host frames without running the wasm
  * epilogues, so the instance's linear-memory stack pointer and allocator
@@ -239,14 +269,15 @@ export class PargRuntimeCore {
             parsed = JSON.parse(source);
         }
         this.envelope = parsed;
-        // Dynamic artifacts (parsanol-ruby#129 runtime state / custom atoms)
-        // carry Ruby closures; their grammars deserialize portably but parse
-        // only on a Ruby runtime. Fail here, at the boundary, with the
-        // routing answer instead of a wasm deserialization error deep in the
-        // atom tree.
-        if (parsed["dynamic"] === true) {
-            throw new Error("this artifact uses PARG runtime state or custom atoms and parses " +
-                "only on a Ruby runtime (parsanol-ruby#129)");
+        validateSchemaVersion(parsed["schema_version"]);
+        // Host-only artifacts (parsanol-ruby#129/#647): custom atoms bind Ruby
+        // closures, so their grammars deserialize portably but parse only on a
+        // Ruby runtime. Fail here, at the boundary, with the routing answer
+        // instead of a wasm deserialization error deep in the atom tree.
+        // State atoms are portable: `dynamic` alone parses here.
+        if (parsed["host_only"] === true || parsed["customs"] !== undefined) {
+            throw new Error("this artifact binds host-only custom atoms and parses only on a " +
+                "Ruby runtime (parsanol-ruby#129)");
         }
         if (!packed)
             this.artifact = loadArtifact(this.module, source);
@@ -320,6 +351,21 @@ export class PargRuntimeCore {
     parseShape(input) {
         try {
             return JSON.parse(this.native(artifact => artifact.parseShape(this.entry, input)));
+        }
+        catch (error) {
+            return rethrowNative(error);
+        }
+    }
+    /** Structured parse diagnostic (rs#1010): `{ ok: true, shape }` on
+     * acceptance; `{ ok: false, diagnostic }` — code, offset, line, column,
+     * expected, rule_path, message, severity — on a syntax rejection.
+     * Runtime aborts (recursion/call-depth/timeout) still throw. */
+    parseShapeDiagnostic(input) {
+        if (typeof this.artifact.parseShapeDiagnostic !== "function") {
+            throw new Error("native engine does not expose parseShapeDiagnostic");
+        }
+        try {
+            return JSON.parse(this.native(artifact => artifact.parseShapeDiagnostic(this.entry, input)));
         }
         catch (error) {
             return rethrowNative(error);

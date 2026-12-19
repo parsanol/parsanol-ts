@@ -86,6 +86,36 @@ export declare class ShapeDepthLimitExceeded extends Error {
     readonly category = "shape_depth_limit";
     constructor(depth: number, maxDepth: number, message?: string);
 }
+/** The envelope's explicit schema version (rs#1007 / ruby#650): absent or
+ * null is a legacy artifact (accepted); present must be MAJOR.MINOR.PATCH
+ * whose major this runtime loads. */
+export declare const SUPPORTED_SCHEMA_MAJOR = 1;
+/** The artifact declares a schema_version this runtime cannot load. */
+export declare class SchemaVersionError extends Error {
+    constructor(message: string);
+}
+/** Reject an artifact schema_version this runtime does not load: mirrors
+ * the engine's check (rs#1007) and the Ruby/Python loaders. */
+export declare function validateSchemaVersion(schemaVersion: unknown): void;
+/** A structured parse diagnostic (rs#1010 / ruby#646): the machine-readable
+ * fields returned for a rejected input, identical across runtimes. */
+export interface ParseDiagnostic {
+    code: string;
+    offset: number;
+    line: number;
+    column: number;
+    expected: string[];
+    rule_path: string[];
+    message: string;
+    severity: string;
+}
+export type ParseDiagnosticEnvelope = {
+    ok: true;
+    shape: unknown;
+} | {
+    ok: false;
+    diagnostic: ParseDiagnostic;
+};
 /** A host stack overflow (RangeError) or wasm trap (RuntimeError) inside a
  * native call. A trap unwinds the host frames without running the wasm
  * epilogues, so the instance's linear-memory stack pointer and allocator
@@ -169,6 +199,11 @@ export declare class PargRuntimeCore {
     private rebind;
     /** Parse with the native wasm engine; returns the parsanol-shape tree. */
     parseShape(input: string): unknown;
+    /** Structured parse diagnostic (rs#1010): `{ ok: true, shape }` on
+     * acceptance; `{ ok: false, diagnostic }` — code, offset, line, column,
+     * expected, rule_path, message, severity — on a syntax rejection.
+     * Runtime aborts (recursion/call-depth/timeout) still throw. */
+    parseShapeDiagnostic(input: string): ParseDiagnosticEnvelope;
     /** Release the native artifact, tolerating a stranded ownership guard.
      * A host-stack-exhausted parse can leave the wasm-bindgen borrow flag
      * set (the trap skips the Rust drop), after which the generated
