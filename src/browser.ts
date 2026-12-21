@@ -3,6 +3,7 @@ import initWasm, * as webWasm from "../vendor/parsanol-web/parsanol.js";
 import type { InitInput } from "../vendor/parsanol-web/parsanol.js";
 import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf, textExportAvailable, type ArtifactSource, type ExportTarget, type TextFormat, type WasmModule } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded, SchemaVersionError, validateSchemaVersion, SUPPORTED_SCHEMA_MAJOR } from "./runtime-core.js";
+export { PargArtifactJs } from "../vendor/parsanol-web/parsanol.js";
 export type { FieldRequirement, EntrySchema, Schema, TextFormat, ExportTarget, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized, ParseDiagnostic, ParseDiagnosticEnvelope } from "./runtime-core.js";
 
 let initialized = false;
