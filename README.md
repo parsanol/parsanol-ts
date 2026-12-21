@@ -11,10 +11,10 @@ the contract.
 ## Releases
 
 parsanol is one product on **four runtimes**: **rs** (crates.io +
-`@parsanol/wasm` + release binaries), **ruby** (rubygems), **python**
-(PyPI, `parsanol`), and **typescript** (npm, `parsanol` — this package).
-**Every engine update releases all four together**; a release that ships
-some runtimes and not the rest is incomplete.
+release binaries), **ruby** (rubygems), **python** (PyPI, `parsanol`),
+and **typescript** (npm, `parsanol` — this package, which ships the wasm
+bindings). **Every engine update releases all four together**; a release
+that ships some runtimes and not the rest is incomplete.
 
 ## Usage
 
@@ -189,11 +189,15 @@ skips when no artifacts dir is set).
 
 ## Browser runtime
 
-The browser entry uses the official `@parsanol/wasm` web build shipped with
-this package. It fetches WASM relative to the generated web module.
+The browser entry ships the target=web wasm build inside this package
+(`vendor/parsanol-web`, the same engine the other runtimes load) — the
+`parsanol` package is the single npm package for the wasm tier
+(`@parsanol/wasm` is retired). It fetches WASM relative to the generated web
+module. The raw `PargArtifactJs` class is re-exported from `parsanol/browser`
+for callers that need the wasm-bindgen surface directly.
 
 ```ts
-import initialize, { PargRuntime } from "parsanol/browser";
+import initialize, { PargRuntime, PargArtifactJs } from "parsanol/browser";
 await initialize();
 const parser = await PargRuntime.fromURL("/artifacts/example.json");
 const shape = parser.parseShape("input");
@@ -229,9 +233,12 @@ selects this entry; the explicit `/browser` import supplies its browser types.
 `npm run test:browser` checks the packed package in real Chrome/Chromium,
 including native parsing, compiler agreement, recovery, artifact verification,
 and HTTP failures. Set `CHROME_BIN` to an existing browser if needed.
-`npm run refresh-web-wasm -- 0.20.12` reproduces the vendored browser assets
-from the pinned official npm release; keep its version aligned with the Node
-engine. No Rust build or Node polyfill runs in the browser.
+`npm run refresh-wasm-candidate -- --source <parsanol-rs> --bindgen <wasm-bindgen 0.2.130>
+--target-dir <dir>` builds both vendored bindings (web + nodejs) from the
+pinned parsanol-rs commit. The older `npm run refresh-web-wasm -- <version>`
+pulled the same web build from the retired `@parsanol/wasm` npm package; it
+still works for versions that package published. No Rust build or Node
+polyfill runs in the browser.
 
 Parser resource guards are distinct from syntax refusals. The WASM engine keeps
 its 1000 rule-reference recursion budget and additionally limits simultaneous VM
