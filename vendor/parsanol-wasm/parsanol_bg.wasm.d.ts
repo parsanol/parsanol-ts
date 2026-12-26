@@ -89,8 +89,8 @@ export const wasmparser_from_packed_artifact: (a: number, b: number, c: number, 
 export const wasmparser_new: (a: number, b: number) => [number, number, number];
 export const wasmparser_parse: (a: number, b: number, c: number) => [number, number, number];
 export const wasmparser_parse_flat: (a: number, b: number, c: number) => [number, number, number, number];
-export const wasmparser_parse_json: (a: number, b: number, c: number) => [number, number, number, number];
 export const parsanol_string_free: (a: number) => void;
+export const wasmparser_parse_json: (a: number, b: number, c: number) => [number, number, number, number];
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_free: (a: number, b: number, c: number) => void;

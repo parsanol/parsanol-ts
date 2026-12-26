@@ -375,8 +375,8 @@ export interface InitOutput {
     readonly wasmparser_new: (a: number, b: number) => [number, number, number];
     readonly wasmparser_parse: (a: number, b: number, c: number) => [number, number, number];
     readonly wasmparser_parse_flat: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly wasmparser_parse_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly parsanol_string_free: (a: number) => void;
+    readonly wasmparser_parse_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
