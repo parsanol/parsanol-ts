@@ -43,6 +43,7 @@ export const parsanol_grammar_root: (a: number) => number;
 export const parsanol_mask_free: (a: number) => void;
 export const parsanol_mask_open: (a: number, b: number, c: number) => number;
 export const parsanol_mask_step: (a: number, b: number, c: number, d: number, e: number) => number;
+export const parsanol_mask_step_into: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
 export const parsanol_parg_apply_bindings: (a: number, b: number, c: number) => number;
 export const parsanol_parg_artifact_envelope_json: (a: number) => number;
 export const parsanol_parg_artifact_free: (a: number) => void;
