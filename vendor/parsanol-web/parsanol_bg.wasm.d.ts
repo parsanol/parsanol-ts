@@ -30,6 +30,7 @@ export const pargartifactjs_schemaTypescript: (a: number) => [number, number, nu
 export const pargartifactjs_semanticsHash: (a: number) => any;
 export const pargartifactjs_smallEnvelopeJson: (a: number) => [number, number];
 export const parsanol_c_last_error: () => number;
+export const parsanol_c_last_failure: () => number;
 export const parsanol_c_parse: (a: bigint, b: number, c: number, d: number) => number;
 export const parsanol_c_parse_len: (a: bigint, b: number, c: number, d: number, e: number) => number;
 export const parsanol_c_register: (a: number) => bigint;
