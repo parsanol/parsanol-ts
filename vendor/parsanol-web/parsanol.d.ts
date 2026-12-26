@@ -316,6 +316,7 @@ export interface InitOutput {
     readonly pargartifactjs_semanticsHash: (a: number) => any;
     readonly pargartifactjs_smallEnvelopeJson: (a: number) => [number, number];
     readonly parsanol_c_last_error: () => number;
+    readonly parsanol_c_last_failure: () => number;
     readonly parsanol_c_parse: (a: bigint, b: number, c: number, d: number) => number;
     readonly parsanol_c_parse_len: (a: bigint, b: number, c: number, d: number, e: number) => number;
     readonly parsanol_c_register: (a: number) => bigint;
