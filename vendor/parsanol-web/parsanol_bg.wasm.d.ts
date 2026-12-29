@@ -35,6 +35,7 @@ export const parsanol_c_parse: (a: bigint, b: number, c: number, d: number) => n
 export const parsanol_c_parse_len: (a: bigint, b: number, c: number, d: number, e: number) => number;
 export const parsanol_c_register: (a: number) => bigint;
 export const parsanol_c_release: (a: bigint) => void;
+export const parsanol_c_shutdown_parser_worker: () => void;
 export const parsanol_grammar_atom_count: (a: number) => number;
 export const parsanol_grammar_free: (a: number) => void;
 export const parsanol_grammar_new: (a: number) => number;
