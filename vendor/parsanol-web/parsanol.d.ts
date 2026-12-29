@@ -321,6 +321,7 @@ export interface InitOutput {
     readonly parsanol_c_parse_len: (a: bigint, b: number, c: number, d: number, e: number) => number;
     readonly parsanol_c_register: (a: number) => bigint;
     readonly parsanol_c_release: (a: bigint) => void;
+    readonly parsanol_c_shutdown_parser_worker: () => void;
     readonly parsanol_grammar_atom_count: (a: number) => number;
     readonly parsanol_grammar_free: (a: number) => void;
     readonly parsanol_grammar_new: (a: number) => number;
