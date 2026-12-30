@@ -42,11 +42,17 @@ describe('typed WASM call-depth resources',()=>{
     }finally{rt.artifact.free();}
   });
   it('preserves generic VM and host errors without inventing a depth category',()=>{
-    const rt=runtime();const original=rt.artifact.parseShape;
+    const rt=runtime();
     try{
       for(const failure of [new WebAssembly.RuntimeError('memory access out of bounds'),new RangeError('Maximum call stack size exceeded')]){
-        rt.artifact.parseShape=()=>{throw failure;};assert.throws(()=>rt.parseShape('x'),error=>error===failure);
+        // The runtime reads the PSW1 binary door when the engine exposes
+        // it (parsanol-rs#1189) and the JSON door otherwise; inject the
+        // failing call through whichever lane this artifact uses. A trap
+        // rebinds the artifact, so look it up per iteration.
+        const artifact=rt.artifact as unknown as Record<string,unknown>;
+        const lane=typeof artifact.parseShapeBinary==='function'?'parseShapeBinary':'parseShape';
+        artifact[lane]=()=>{throw failure;};assert.throws(()=>rt.parseShape('x'),error=>error===failure);
       }
-    }finally{rt.artifact.parseShape=original;rt.artifact.free();}
+    }finally{rt.artifact.free();}
   });
 });
