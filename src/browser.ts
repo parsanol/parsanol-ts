@@ -1,7 +1,7 @@
 /** Browser entry backed by the target=web Parsanol engine. */
 import initWasm, * as webWasm from "../vendor/parsanol-web/parsanol.js";
 import type { InitInput } from "../vendor/parsanol-web/parsanol.js";
-import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf, textExportAvailable, type ArtifactSource, type ExportTarget, type TextFormat, type WasmModule } from "./runtime-core.js";
+import { PargRuntimeCore, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, isPackedArtifact, packedAvailable, packedArtifactOf, renderTemplatesOf, shapeBinaryAvailable, textExportAvailable, type ArtifactSource, type ExportTarget, type TextFormat, type WasmModule } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded, SchemaVersionError, validateSchemaVersion, SUPPORTED_SCHEMA_MAJOR } from "./runtime-core.js";
 export { PargArtifactJs } from "../vendor/parsanol-web/parsanol.js";
 export type { FieldRequirement, EntrySchema, Schema, TextFormat, ExportTarget, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized, ParseDiagnostic, ParseDiagnosticEnvelope } from "./runtime-core.js";
@@ -103,6 +103,13 @@ export class PargRuntime extends PargRuntimeCore {
    * (`generate`; parsanol >= 0.20.19). */
   static generateAvailable(): boolean {
     return generateAvailable(wasm());
+  }
+
+  /** Whether the initialized engine carries the PSW1 binary shaped-tree wire
+   * (`parseShapeBinary`; parsanol-rs#1189). When absent, `parseShape` reads
+   * the JSON wire. */
+  static shapeBinaryAvailable(): boolean {
+    return shapeBinaryAvailable(wasm());
   }
 
   /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */

@@ -1,4 +1,6 @@
 // Shared artifact/runtime behavior; engine loading and host I/O live in entries.
+import { decodeShapeBinary } from "./shape-binary.js";
+
 export interface WasmModule {
   // The generated bindings own the concrete WASM class type: the
   // constructor takes JSON text. The packed-artifact members (format v2,
@@ -129,6 +131,9 @@ export function exportTextOf(module: WasmModule): (envelopeJson: string, format:
  * instance method on the class prototype, so that is where presence is
  * read -- no artifact is built to answer. */
 interface ArtifactDoors {
+  /** The PSW1 binary shaped-tree wire (parsanol-rs#1189; the first release
+   * carrying it is newer than 1.8.39). */
+  parseShapeBinary(entry: string, input: string): Uint8Array;
   /** The constrained-decoding lowering (parsanol >= 0.20.16). */
   export(target: string, recovery: boolean): string;
   /** The render generation path (parsanol >= 0.20.19). */
@@ -141,6 +146,13 @@ function artifactDoor<K extends keyof ArtifactDoors>(
 ): ArtifactDoors[K] | undefined {
   const prototype = module.PargArtifactJs.prototype as Partial<ArtifactDoors> | undefined;
   return prototype?.[door];
+}
+
+/** Whether the engine's artifact carries the PSW1 binary shaped-tree wire
+ * (`parseShapeBinary`, parsanol-rs#1189). When absent, `parseShape` reads
+ * the JSON wire as before. */
+export function shapeBinaryAvailable(module: WasmModule): boolean {
+  return typeof artifactDoor(module, "parseShapeBinary") === "function";
 }
 
 export const CONSTRAINED_EXPORT_ABI_MISSING =
@@ -463,10 +475,19 @@ export class PargRuntimeCore {
     this.module = module;
   }
 
-  /** Parse with the native wasm engine; returns the parsanol-shape tree. */
+  /** Parse with the native wasm engine; returns the parsanol-shape tree.
+   * When the engine exposes `parseShapeBinary` (parsanol-rs#1189) the
+   * PSW1 binary wire is decoded directly; older engines fall back to
+   * `JSON.parse` of the JSON wire. */
   parseShape(input: string): unknown {
-    try { return JSON.parse(this.native(artifact => artifact.parseShape(this.entry, input))); }
-    catch (error) { return rethrowNative(error); }
+    try {
+      return this.native(artifact => {
+        if (typeof artifact.parseShapeBinary === "function") {
+          return decodeShapeBinary(artifact.parseShapeBinary(this.entry, input));
+        }
+        return JSON.parse(artifact.parseShape(this.entry, input));
+      });
+    } catch (error) { return rethrowNative(error); }
   }
 
   /** Structured parse diagnostic (rs#1010): `{ ok: true, shape }` on

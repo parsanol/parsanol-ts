@@ -52,6 +52,10 @@ export declare class PargRuntime extends PargRuntimeCore {
     /** Whether the initialized engine carries the render generation path
      * (`generate`; parsanol >= 0.20.19). */
     static generateAvailable(): boolean;
+    /** Whether the initialized engine carries the PSW1 binary shaped-tree wire
+     * (`parseShapeBinary`; parsanol-rs#1189). When absent, `parseShape` reads
+     * the JSON wire. */
+    static shapeBinaryAvailable(): boolean;
     /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */
     compiledFrom(source: string): Promise<boolean>;
     /** Load a checksummed artifact over HTTP and verify it: a packed

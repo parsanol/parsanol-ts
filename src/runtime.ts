@@ -184,7 +184,7 @@ function resetWasm(engine: WasmModule): void {
 }
 
 
-import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, renderTemplatesOf, textExportAvailable, type ArtifactSource, type ExportTarget, type TextFormat, type WasmModule } from "./runtime-core.js";
+import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, renderTemplatesOf, shapeBinaryAvailable, textExportAvailable, type ArtifactSource, type ExportTarget, type TextFormat, type WasmModule } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded, SchemaVersionError, validateSchemaVersion, SUPPORTED_SCHEMA_MAJOR } from "./runtime-core.js";
 export type { FieldRequirement, EntrySchema, Schema, TextFormat, ExportTarget, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized, ParseDiagnostic, ParseDiagnosticEnvelope } from "./runtime-core.js";
 
@@ -233,6 +233,13 @@ export class PargRuntime extends PargRuntimeCore {
    * (`generate`; parsanol >= 0.20.19). */
   static generateAvailable(): boolean {
     return generateAvailable(wasm());
+  }
+
+  /** Whether the vendored engine carries the PSW1 binary shaped-tree wire
+   * (`parseShapeBinary`; parsanol-rs#1189). When absent, `parseShape` reads
+   * the JSON wire. */
+  static shapeBinaryAvailable(): boolean {
+    return shapeBinaryAvailable(wasm());
   }
 
   /** True when this artifact was compiled from `source` (the current .parg
