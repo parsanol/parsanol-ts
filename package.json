@@ -36,6 +36,7 @@
     "refresh-wasm": "bash scripts/refresh-wasm.sh",
     "prepublishOnly": "npm run build",
     "bench": "node bench/bench.mjs",
+    "bench:wasm": "node bench/wasm-headtohead.mjs",
     "test:browser": "npm run build && python3 scripts/test-browser.py",
     "refresh-web-wasm": "python3 scripts/refresh-web-wasm.py",
     "refresh-wasm-candidate": "python3 scripts/build-wasm-candidate.py",
@@ -59,6 +60,8 @@
   "private": false,
   "devDependencies": {
     "@types/node": "^26.6.3",
-    "typescript": "^7.0.2"
+    "tree-sitter-json": "^0.24.8",
+    "typescript": "^7.0.2",
+    "web-tree-sitter": "^0.27.3"
   }
 }

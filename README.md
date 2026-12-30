@@ -187,6 +187,15 @@ passes here identically. Run the runtime tests with
 `PARG_ARTIFACT_DIR=<artifacts> npm test` (the artifact-gated case
 skips when no artifacts dir is set).
 
+## Benchmarks
+
+`bench/bench.mjs` (`npm run bench`, with `PARG_ARTIFACT_DIR` set) measures
+artifact load, parse+bind and render against baked artifacts.
+`bench/wasm-headtohead.mjs` (`npm run bench:wasm`) is the same-host wasm
+head-to-head against web-tree-sitter on the JSON corpus: raw parse, packed
+artifact load and keystroke incremental step. Dated receipts and the corpus
+live in [`benchmarks/`](benchmarks/README.md).
+
 ## Browser runtime
 
 The browser entry ships the target=web wasm build inside this package
