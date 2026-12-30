@@ -65,6 +65,13 @@ export class PargArtifactJs {
      */
     parseAndBind(entry: string, input: string): string;
     /**
+     * Parse an entry and return the `PSW1` binary shaped-tree wire
+     * (rs#1172's wire, rs#1189's wasm door) as a `Uint8Array`. The bytes
+     * decode (`parsanol::parg::binary_wire::decode`) to the same tree as
+     * `parseShape`'s JSON text, byte-identically.
+     */
+    parseShapeBinary(entry: string, input: string): Uint8Array;
+    /**
      * Structured parse diagnostic (rs#1010): `{"ok": true, "shape": ...}`
      * on acceptance, `{"ok": false, "diagnostic": {code, offset, line,
      * column, expected, rule_path, message, severity}}` on a syntax
@@ -97,7 +104,10 @@ export class PargArtifactJs {
     parseShapeWithReporter(entry: string, input: string, compatibility: string, reporter: string): string;
     /**
      * Parse an entry with the native engine; returns the parsanol-shape
-     * tree as JSON text.
+     * tree as JSON text. The text is rendered directly from the shaped
+     * AST (`PargArtifact::parse_shape_json`, rs#1189) — byte-identical to
+     * `serde_json::to_string` of the `parse_shape` value, without
+     * materializing the intermediate `serde_json::Value` tree.
      */
     parseShape(entry: string, input: string): string;
     /**
@@ -305,6 +315,7 @@ export interface InitOutput {
     readonly pargartifactjs_new: (a: number, b: number) => [number, number, number];
     readonly pargartifactjs_parseAndBind: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly pargartifactjs_parseShape: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly pargartifactjs_parseShapeBinary: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly pargartifactjs_parseShapeDiagnostic: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly pargartifactjs_parseShapeRecovering: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly pargartifactjs_parseShapeWithCallDepth: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];

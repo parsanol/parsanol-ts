@@ -213,6 +213,35 @@ export class PargArtifactJs {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * Parse an entry and return the `PSW1` binary shaped-tree wire
+     * (rs#1172's wire, rs#1189's wasm door) as a `Uint8Array`. The bytes
+     * decode (`parsanol::parg::binary_wire::decode`) to the same tree as
+     * `parseShape`'s JSON text, byte-identically.
+     * @param {string} entry
+     * @param {string} input
+     * @returns {Uint8Array}
+     */
+    parseShapeBinary(entry, input) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(entry, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.pargartifactjs_parseShapeBinary(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v3;
+    }
+    /**
      * Structured parse diagnostic (rs#1010): `{"ok": true, "shape": ...}`
      * on acceptance, `{"ok": false, "diagnostic": {code, offset, line,
      * column, expected, rule_path, message, severity}}` on a syntax
@@ -367,7 +396,10 @@ export class PargArtifactJs {
     }
     /**
      * Parse an entry with the native engine; returns the parsanol-shape
-     * tree as JSON text.
+     * tree as JSON text. The text is rendered directly from the shaped
+     * AST (`PargArtifact::parse_shape_json`, rs#1189) — byte-identical to
+     * `serde_json::to_string` of the `parse_shape` value, without
+     * materializing the intermediate `serde_json::Value` tree.
      * @param {string} entry
      * @param {string} input
      * @returns {string}
