@@ -117,19 +117,31 @@ Raw-binding split (engine-only JSON-text binding vs the runtime path that also
 
 **Analysis.**
 
-- **Tree-sitter wins decisively on raw JSON parse; parsanol's loss is published
-  with the same prominence as any win.** The wasm-tier ratio (37.4× CPU p50,
-  38.7× CPU min) matches the native rust receipt (37×; `parsanol-rs`
-  `docs/BENCHMARKS.md`), so this is the engine-strategy gap of rs#526
-  (deterministic LR-style table automaton vs backtracking PEG), not a wasm-port
-  regression: both engines are slower under wasm than native (tree-sitter wasm
-  0.068 µs/B vs rust-binding 0.029 µs/B ≈ 2.3×; parsanol wasm 2.534 µs/B vs
-  native interpreter 0.828 µs/B ≈ 3.1×).
-- **New wasm-tier observation: parsanol's per-byte cost grows with document size**
+- **Tree-sitter wins the same-host wasm comparison; the parsanol wasm loss is
+  published with the same prominence as any win.** Measured: 2.534 µs/B vs
+  0.0678 µs/B CPU p50 (37.4×), 2.460 vs 0.0636 µs/B CPU min (38.7×). This is a
+  **wasm-tier** gap, not the engine-strategy gap: the current native lanes lead
+  tree-sitter — `parsanol-rs` `docs/BENCHMARKS.md` (main, 2026-12-27 same-host
+  head-to-head) reads the VM at 0.021 µs/B and the interpreter with the compiled
+  front door at 0.023 µs/B against tree-sitter's rust binding at 0.032 µs/B
+  (parsanol 1.49× ahead), and the native shaped parse (`parsanol-python` PyO3
+  `artifact.parse`, 100 KB in 6.05 ms) is ~0.06 µs/B. (The "37× behind" figure
+  in the rs benchmark history is the historical 2026-11-15 1.5.1 receipt, VM
+  1.073 vs 0.029 µs/B, superseded by the native engine work.)
+  Relative to the current native lanes, the wasm parse path is **~40-120×
+  slower**: 2.534 µs/B vs ~0.06 (≈42×), 0.021 (≈120×) and 0.023 (≈110×); per
+  document, doc3 1.699 and doc1 3.100 µs/B are ≈28×/52× the native shaped cell
+  and ≈80×/146× the native VM. Tree-sitter's wasm tier, by contrast, is only
+  ~2.1× its native rust binding (0.0678 vs 0.032 µs/B). The wasm port therefore
+  penalizes parsanol catastrophically and tree-sitter mildly, with the
+  raw-binding split below placing the cost engine-side. This is a wasm-tier
+  parse-path profile candidate, not the engine-strategy gap.
+- **Wasm-tier observation: parsanol's per-byte cost grows with document size**
   (0.30 µs/B at 1.5 KB → 0.33 at 13 KB → 1.59 at 152 KB → 3.04 at 281 KB; ~8.7×
   from doc0 to doc1), while tree-sitter is flat at 0.062-0.070 µs/B across all
   four documents. The total is therefore dominated by doc1 (parsanol 856 ms of
-  1.102 s CPU). This is a concrete profile target for the engine perf workstream.
+  1.102 s CPU). This is part of the wasm parse-path profile follow-up
+  (parsanol-rs#1176).
 - **The JS bridge is not the gap.** `JSON.parse` of the shape is ≤ ~11% on doc0
   and noise on doc3; even the engine-only binding is ~5× slower on doc0 and ~25×
   slower on doc3. (Output shapes also differ in kind: parsanol materializes a
@@ -138,10 +150,13 @@ Raw-binding split (engine-only JSON-text binding vs the runtime path that also
   CPU-min) because long operations are descheduled mid-run; min wall and CPU
   agree on the direction and on the per-document ordering.
 
-**Verdict — Axis 1: tree-sitter wins (parsanol loss, no parity claim).**
-Named follow-up: raw-parse engine workstream from rs#526 (deterministic-choice
-dispatch / choice-dense VM path) plus a wasm-tier profile of the document-size
-scaling above; no wasm-specific regression to fix in `parsanol-ts`.
+**Verdict — Axis 1: tree-sitter wins the wasm comparison (parsanol loss on the
+same-host wasm axis, no parity claim); the gap is a wasm-tier parse-path gap,
+not the native engine strategy (native VM 0.021 vs tree-sitter rust 0.032 µs/B).**
+Named follow-up: [parsanol-rs#1176](https://github.com/parsanol/parsanol-rs/issues/1176)
+— profile the wasm raw parse path: does the wasm build reach the VM and the
+compiled front door, where do the ~2.5 µs/B go, and why does the per-byte cost
+grow with document size? No wasm-specific fix belongs in `parsanol-ts`.
 
 ## Axis 2 — artifact / grammar load (ms)
 
@@ -252,10 +267,11 @@ edited text per keystroke, same traces):
   ms/step on doc3 against tree-sitter's 69 µs and 229 µs — **67× on doc0 and
   ~1,058× on doc3**. (For scale, tree-sitter's own fresh parse is 840 µs and
   10.33 ms, so parsanol's full parse is ~5.5×/23× slower even before the
-  incremental advantage.) Per rs#528's native analysis the retained-path
-  retention rule also drops the root on any length change for value grammars;
-  the native incremental round (rs#1165/rs#1169) is the engine work that a wasm
-  session would ride.
+  incremental advantage.) The native incremental lanes lead tree-sitter
+  (`parsanol-rs` `docs/BENCHMARKS.md`, same-host 2026-12-27: 10.5 vs 13.5 µs on
+  doc0, 30.5 vs 99.7 µs on doc3; rs#1165 shipped the retained parse phase in
+  1.8.36 and rs#1169 covers end-to-end), so this is again a wasm-surface
+  exposure gap: the engine has the capability, the wasm build does not expose it.
 
 **Verdict — Axis 3: trailing axis (parsanol loss: no API).** Named follow-up:
 expose the incremental session through wasm-bindgen in `parsanol-rs` (a JS
@@ -269,9 +285,9 @@ criterion) with identity 200/200 on both traces.
 
 | axis | parsanol wasm | web-tree-sitter wasm | verdict | follow-up |
 |---|---|---|---|---|
-| raw parse (µs/B, corpus total) | 2.534 µs/B CPU p50 (2.460 min) | 0.0678 µs/B CPU p50 (0.0636 min) | **loss** (37.4× CPU p50; 38.7× min) — same strategy gap as native rs receipt (37×) | engine perf workstream rs#526; profile parsanol's document-size scaling (0.30 → 3.04 µs/B, 1.5 KB → 281 KB) |
+| raw parse (µs/B, corpus total) | 2.534 µs/B CPU p50 (2.460 min) | 0.0678 µs/B CPU p50 (0.0636 min) | **loss (wasm comparison)** (37.4× CPU p50; 38.7× min) — wasm-tier gap: ~40-120× the current native lanes (native VM 0.021, interpreter front door 0.023, native shaped parse ~0.06 µs/B vs tree-sitter rust 0.032 µs/B) | parsanol-rs#1176: profile the wasm raw parse path (VM + compiled front door? document-size growth 0.30 → 3.04 µs/B, 1.5 KB → 281 KB) |
 | artifact load (packed `.pargc` vs `Parser.init` + `Language.load`) | cold 25.2 ms load / 42.7 ms ready min; warm packed 0.15-0.18 ms | cold 12.6 ms load / 19.4 ms ready min; warm 0.08 ms bytes / 0.26 ms file | **explained parity**: cold 2.2× explained by 4.2 MB vs 0.22 MB wasm + 5.6 KB grammar; warm sub-ms each way (parsanol wins file path, tree-sitter wins in-memory) | none required; wasm-size trim is the lever if cold start becomes a criterion |
-| keystroke incremental step | no incremental API; full re-parse 4.64 ms (doc0) / 242 ms (doc3) p50 CPU | 69 µs (doc0) / 229 µs (doc3) p50 CPU, identity 200/200 both | **trailing (loss)**: 67× / ~1,058× gap | parsanol-rs wasm-bindgen incremental session exposure (ride rs#1165/rs#1169); re-run this runner on the same traces |
+| keystroke incremental step | no incremental API; full re-parse 4.64 ms (doc0) / 242 ms (doc3) p50 CPU | 69 µs (doc0) / 229 µs (doc3) p50 CPU, identity 200/200 both | **trailing (loss)**: 67× / ~1,058× gap | parsanol-rs: expose the native incremental session (native lanes lead tree-sitter; wasm exposes none of it; ride rs#1165/rs#1169); re-run this runner on the same traces |
 | browser runner | — | — | not covered by this receipt (Node.js runner per scope) | headless-Chrome runner (both engines, same corpus) |
 
 ## Reproduce
@@ -292,14 +308,19 @@ reps/steps) and is not the source of this receipt.
 
 1. **Engine: wasm incremental session exposure (parsanol-rs).** Export the
    retained incremental parser / `VmSession` through `wasm-bindgen` on the
-   artifact/runtime surface; re-run `bench/wasm-headtohead.mjs` unchanged on the
-   committed traces. Engine leg only; `parsanol-ts` needs no API invention once
-   the wasm exposes it.
-2. **Engine: raw-parse gap and wasm scaling (parsanol-rs perf).** The 37×
-   ratio matches the native rs#526 receipt; the wasm-tier docs show an
-   additional per-byte cost growth with document size (0.30 → 3.04 µs/B) that
-   deserves an engine profile (deterministic-choice dispatch / arena-memo
-   behavior), not a runtime-side patch.
+   artifact/runtime surface; the native incremental lanes already lead
+   tree-sitter (`parsanol-rs` `docs/BENCHMARKS.md`) but the wasm build exposes
+   none of it. Re-run `bench/wasm-headtohead.mjs` unchanged on the committed
+   traces. Engine leg only; `parsanol-ts` needs no API invention once the wasm
+   exposes it.
+2. **Engine: wasm raw-parse path (parsanol-rs#1176).**
+   [parsanol-rs#1176](https://github.com/parsanol/parsanol-rs/issues/1176):
+   the wasm parse path reads 2.534 µs/B against the current native lanes (VM
+   0.021, interpreter compiled front door 0.023, native shaped parse ~0.06
+   µs/B — ~40-120× faster) while tree-sitter wasm is only ~2.1× its native
+   binding. Profile whether the wasm build reaches the VM + compiled front door,
+   where the ~2.5 µs/B go, and why the per-byte cost grows with document size
+   (0.30 → 3.04 µs/B from 1.5 KB to 281 KB); not a runtime-side patch.
 3. **Browser runner (parsanol-ts).** This receipt is the Node.js runner. A
    headless-Chrome runner (serving both engines' wasm same-host, same corpus;
    `scripts/test-browser.py` is the existing Chrome harness pattern) is the

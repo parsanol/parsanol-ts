@@ -6,7 +6,7 @@ overwritten.
 
 | receipt | scope | verdicts |
 |---|---|---|
-| [2026-12-30-wasm-receipts-vs-web-tree-sitter.md](2026-12-30-wasm-receipts-vs-web-tree-sitter.md) | parsanol wasm vs web-tree-sitter (wasm) on the JSON corpus: raw parse, artifact load, keystroke incremental step | raw parse: loss, 37.4x CPU p50 (2.534 vs 0.0678 µs/B; native gap 37x); artifact load: explained parity (cold 25.2 vs 12.6 ms min, warm packed 0.15-0.18 ms); keystroke incremental: trailing — parsanol wasm exposes no incremental API, named follow-up (engine wasm-bindgen session) |
+| [2026-12-30-wasm-receipts-vs-web-tree-sitter.md](2026-12-30-wasm-receipts-vs-web-tree-sitter.md) | parsanol wasm vs web-tree-sitter (wasm) on the JSON corpus: raw parse, artifact load, keystroke incremental step | raw parse: loss on the same-host wasm axis, 37.4x CPU p50 (2.534 vs 0.0678 µs/B) — wasm-tier gap, ~40-120x the native lanes (VM 0.021, interpreter front door 0.023, native shaped parse ~0.06 µs/B vs tree-sitter rust 0.032 µs/B), follow-up parsanol-rs#1176; artifact load: explained parity (cold 25.2 vs 12.6 ms min, warm packed 0.15-0.18 ms); keystroke incremental: trailing — parsanol wasm exposes no incremental API (native incremental lanes lead; engine wasm-bindgen exposure is the follow-up) |
 
 ## Layout
 
