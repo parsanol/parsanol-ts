@@ -49,6 +49,10 @@ export declare const TEXT_EXPORT_ABI_MISSING = "the loaded engine predates the n
 export declare function textExportAvailable(module: WasmModule): boolean;
 /** `exportText` bound to one engine instance. */
 export declare function exportTextOf(module: WasmModule): (envelopeJson: string, format: string) => string;
+/** Whether the engine's artifact carries the PSW1 binary shaped-tree wire
+ * (`parseShapeBinary`, parsanol-rs#1189). When absent, `parseShape` reads
+ * the JSON wire as before. */
+export declare function shapeBinaryAvailable(module: WasmModule): boolean;
 export declare const CONSTRAINED_EXPORT_ABI_MISSING = "the loaded engine predates the constrained-decoding export (parsanol >= 0.20.16)";
 /** Whether the engine's artifact carries the constrained-decoding export
  * (`export`). */
@@ -197,7 +201,10 @@ export declare class PargRuntimeCore {
     /** Rebuild the artifact on the current engine. The old handle belongs to
      * the dropped instance and is not freed through it. */
     private rebind;
-    /** Parse with the native wasm engine; returns the parsanol-shape tree. */
+    /** Parse with the native wasm engine; returns the parsanol-shape tree.
+     * When the engine exposes `parseShapeBinary` (parsanol-rs#1189) the
+     * PSW1 binary wire is decoded directly; older engines fall back to
+     * `JSON.parse` of the JSON wire. */
     parseShape(input: string): unknown;
     /** Structured parse diagnostic (rs#1010): `{ ok: true, shape }` on
      * acceptance; `{ ok: false, diagnostic }` — code, offset, line, column,

@@ -1,3 +1,5 @@
+// Shared artifact/runtime behavior; engine loading and host I/O live in entries.
+import { decodeShapeBinary } from "./shape-binary.js";
 /** The packed artifact's magic (format v2): the ASCII bytes `PARGBIN1`. */
 export const PACKED_MAGIC = Uint8Array.from([0x50, 0x41, 0x52, 0x47, 0x42, 0x49, 0x4e, 0x31]);
 /** Whether `data` opens as a packed artifact (format v2). */
@@ -75,6 +77,12 @@ export function exportTextOf(module) {
 function artifactDoor(module, door) {
     const prototype = module.PargArtifactJs.prototype;
     return prototype?.[door];
+}
+/** Whether the engine's artifact carries the PSW1 binary shaped-tree wire
+ * (`parseShapeBinary`, parsanol-rs#1189). When absent, `parseShape` reads
+ * the JSON wire as before. */
+export function shapeBinaryAvailable(module) {
+    return typeof artifactDoor(module, "parseShapeBinary") === "function";
 }
 export const CONSTRAINED_EXPORT_ABI_MISSING = "the loaded engine predates the constrained-decoding export (parsanol >= 0.20.16)";
 /** Whether the engine's artifact carries the constrained-decoding export
@@ -347,10 +355,18 @@ export class PargRuntimeCore {
         this.artifact = loadArtifact(module, this.artifactSource);
         this.module = module;
     }
-    /** Parse with the native wasm engine; returns the parsanol-shape tree. */
+    /** Parse with the native wasm engine; returns the parsanol-shape tree.
+     * When the engine exposes `parseShapeBinary` (parsanol-rs#1189) the
+     * PSW1 binary wire is decoded directly; older engines fall back to
+     * `JSON.parse` of the JSON wire. */
     parseShape(input) {
         try {
-            return JSON.parse(this.native(artifact => artifact.parseShape(this.entry, input)));
+            return this.native(artifact => {
+                if (typeof artifact.parseShapeBinary === "function") {
+                    return decodeShapeBinary(artifact.parseShapeBinary(this.entry, input));
+                }
+                return JSON.parse(artifact.parseShape(this.entry, input));
+            });
         }
         catch (error) {
             return rethrowNative(error);

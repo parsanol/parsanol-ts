@@ -181,7 +181,7 @@ function resetWasm(engine) {
     wasmModule = null;
     delete require.cache[require.resolve(enginePath())];
 }
-import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, renderTemplatesOf, textExportAvailable } from "./runtime-core.js";
+import { PargRuntimeCore, isEngineTrap, isPackedArtifact, packedAvailable, packedArtifactOf, canonicalAvailable, canonicalJsonOf, canonicalSha256Of, exportAvailable, exportGrammarOf, exportTextOf, generateAvailable, renderTemplatesOf, shapeBinaryAvailable, textExportAvailable } from "./runtime-core.js";
 export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded, SchemaVersionError, validateSchemaVersion, SUPPORTED_SCHEMA_MAJOR } from "./runtime-core.js";
 /** Node entry: preserves synchronous WASM initialization and filesystem helpers. */
 export class PargRuntime extends PargRuntimeCore {
@@ -222,6 +222,12 @@ export class PargRuntime extends PargRuntimeCore {
      * (`generate`; parsanol >= 0.20.19). */
     static generateAvailable() {
         return generateAvailable(wasm());
+    }
+    /** Whether the vendored engine carries the PSW1 binary shaped-tree wire
+     * (`parseShapeBinary`; parsanol-rs#1189). When absent, `parseShape` reads
+     * the JSON wire. */
+    static shapeBinaryAvailable() {
+        return shapeBinaryAvailable(wasm());
     }
     /** True when this artifact was compiled from `source` (the current .parg
      * revision). The compiler bakes a bare hex digest; artifacts without the
