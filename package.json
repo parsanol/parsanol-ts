@@ -1,6 +1,6 @@
 {
   "name": "parsanol",
-  "version": "1.8.370",
+  "version": "1.8.380",
   "description": "PARG artifact runtime for TypeScript — checksum-verified artifact load, wasm parse, bindings, schema-driven materialization",
   "type": "module",
   "main": "dist/runtime.js",
