@@ -416,11 +416,13 @@ export interface InitOutput {
     readonly parsanol_grammar_new: (a: number) => number;
     readonly parsanol_grammar_new_with_error: (a: number, b: number) => number;
     readonly parsanol_grammar_root: (a: number) => number;
+    readonly parsanol_mask_advance_forced_into: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly parsanol_mask_advance_into: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly parsanol_mask_free: (a: number) => void;
     readonly parsanol_mask_open: (a: number, b: number, c: number) => number;
     readonly parsanol_mask_step: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly parsanol_mask_step_into: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
+    readonly parsanol_mask_update: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly parsanol_parg_apply_bindings: (a: number, b: number, c: number) => number;
     readonly parsanol_parg_artifact_envelope_json: (a: number) => number;
     readonly parsanol_parg_artifact_free: (a: number) => void;
