@@ -240,6 +240,39 @@ export class PargArtifactJs {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * Parse an entry and return the `PSW1` binary shaped-tree wire,
+     * taking the input as UTF-8 bytes (rs#1209). The JS runtime encodes
+     * its string with `TextEncoder.encodeInto` into a reusable buffer
+     * and passes the bytes: wasm-bindgen's `&str` ABI copies an ASCII
+     * string byte-by-byte in a JS loop (~3 ns/char), the `&[u8]` ABI a
+     * native `memcpy`. The bytes must be valid UTF-8; the result is
+     * byte-identical to `parseShapeBinary`. Returns the same
+     * `Uint8Array`.
+     * @param {string} entry
+     * @param {Uint8Array | number[]} input
+     * @returns {Uint8Array}
+     */
+    parseShapeBinaryUtf8(entry, input) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(entry, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(input, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.pargartifactjs_parseShapeBinaryUtf8(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v3;
+    }
+    /**
      * Parse an entry and return the `PSW1` binary shaped-tree wire
      * (rs#1172's wire, rs#1189's wasm door) as a `Uint8Array`. The bytes
      * decode (`parsanol::parg::binary_wire::decode`) to the same tree as
@@ -462,6 +495,27 @@ export class PargArtifactJs {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * The runtime envelope as JSON text (rs#1209): the members a runtime
+     * needs at construction, WITHOUT the entry grammar bodies and
+     * WITHOUT the compile-time metadata (`lint`, `source`, `docs`,
+     * `tests`), which stay in their lazy blocks. Unlike
+     * `smallEnvelopeJson`, this never materializes metadata, so a packed
+     * load neither decodes those blocks nor serializes them.
+     * @returns {string}
+     */
+    runtimeEnvelopeJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.pargartifactjs_runtimeEnvelopeJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * The binding-requirements schema as TypeScript source.
      * @returns {string}
      */
@@ -512,6 +566,21 @@ export class PargArtifactJs {
         } finally {
             wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
         }
+    }
+    /**
+     * The embedded PARG source text (compile-time metadata): decoded
+     * from its lazy block on this call. `undefined` when the artifact
+     * carries no source.
+     * @returns {string | undefined}
+     */
+    sourceText() {
+        const ret = wasm.pargartifactjs_sourceText(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
     }
 }
 if (Symbol.dispose) PargArtifactJs.prototype[Symbol.dispose] = PargArtifactJs.prototype.free;

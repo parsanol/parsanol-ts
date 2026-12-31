@@ -82,6 +82,17 @@ export class PargArtifactJs {
      */
     parseAndBind(entry: string, input: string): string;
     /**
+     * Parse an entry and return the `PSW1` binary shaped-tree wire,
+     * taking the input as UTF-8 bytes (rs#1209). The JS runtime encodes
+     * its string with `TextEncoder.encodeInto` into a reusable buffer
+     * and passes the bytes: wasm-bindgen's `&str` ABI copies an ASCII
+     * string byte-by-byte in a JS loop (~3 ns/char), the `&[u8]` ABI a
+     * native `memcpy`. The bytes must be valid UTF-8; the result is
+     * byte-identical to `parseShapeBinary`. Returns the same
+     * `Uint8Array`.
+     */
+    parseShapeBinaryUtf8(entry: string, input: Uint8Array | number[]): Uint8Array;
+    /**
      * Parse an entry and return the `PSW1` binary shaped-tree wire
      * (rs#1172's wire, rs#1189's wasm door) as a `Uint8Array`. The bytes
      * decode (`parsanol::parg::binary_wire::decode`) to the same tree as
@@ -133,6 +144,15 @@ export class PargArtifactJs {
      */
     runTests(): string;
     /**
+     * The runtime envelope as JSON text (rs#1209): the members a runtime
+     * needs at construction, WITHOUT the entry grammar bodies and
+     * WITHOUT the compile-time metadata (`lint`, `source`, `docs`,
+     * `tests`), which stay in their lazy blocks. Unlike
+     * `smallEnvelopeJson`, this never materializes metadata, so a packed
+     * load neither decodes those blocks nor serializes them.
+     */
+    runtimeEnvelopeJson(): string;
+    /**
      * The binding-requirements schema as TypeScript source.
      */
     schemaTypescript(): string;
@@ -154,6 +174,12 @@ export class PargArtifactJs {
      * preprocess steps and tables, the tests.
      */
     smallEnvelopeJson(): string;
+    /**
+     * The embedded PARG source text (compile-time metadata): decoded
+     * from its lazy block on this call. `undefined` when the artifact
+     * carries no source.
+     */
+    sourceText(): string | undefined;
 }
 
 /**
