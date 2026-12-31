@@ -1,8 +1,8 @@
 import type { InitInput } from "../vendor/parsanol-web/parsanol.js";
 import { PargRuntimeCore, type ArtifactSource, type ExportTarget, type TextFormat } from "./runtime-core.js";
-export { deriveTemplate, renderSegments, materializeFromSchema, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded, SchemaVersionError, validateSchemaVersion, SUPPORTED_SCHEMA_MAJOR } from "./runtime-core.js";
+export { deriveTemplate, renderSegments, materializeFromSchema, PargSession, RecursionLimitExceeded, CallDepthLimitExceeded, ShapeDepthLimitExceeded, SchemaVersionError, validateSchemaVersion, SUPPORTED_SCHEMA_MAJOR } from "./runtime-core.js";
 export { PargArtifactJs } from "../vendor/parsanol-web/parsanol.js";
-export type { FieldRequirement, EntrySchema, Schema, TextFormat, ExportTarget, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized, ParseDiagnostic, ParseDiagnosticEnvelope } from "./runtime-core.js";
+export type { FieldRequirement, EntrySchema, Schema, TextFormat, ExportTarget, RenderSegment, RecoveryError, RecoveryEnvelope, ParsingCompatibility, CompatibilityEnvelope, FailureReporter, ReporterError, ReporterEnvelope, Materialized, ParseDiagnostic, ParseDiagnosticEnvelope, SessionStats } from "./runtime-core.js";
 /** Fetch/instantiate the web-target engine; custom bytes, module or URL are supported. */
 export declare function initialize(input?: InitInput | Promise<InitInput>): Promise<void>;
 export default initialize;
@@ -56,6 +56,9 @@ export declare class PargRuntime extends PargRuntimeCore {
      * (`parseShapeBinary`; parsanol-rs#1189). When absent, `parseShape` reads
      * the JSON wire. */
     static shapeBinaryAvailable(): boolean;
+    /** Whether the initialized engine carries the edit-aware parse session
+     * (`openSession`; parsanol-rs#1208). */
+    static sessionAvailable(): boolean;
     /** Source verification uses asynchronous browser WebCrypto, unlike the Node entry. */
     compiledFrom(source: string): Promise<boolean>;
     /** Load a checksummed artifact over HTTP and verify it: a packed

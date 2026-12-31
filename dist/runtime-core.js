@@ -103,6 +103,106 @@ function artifactDoor(module, door) {
 export function shapeBinaryAvailable(module) {
     return typeof artifactDoor(module, "parseShapeBinary") === "function";
 }
+export const SESSION_ABI_MISSING = "the loaded engine predates the edit-aware parse session (parsanol-rs#1208; newer than 1.8.41)";
+/** Whether the engine's artifact carries the edit-aware parse session
+ * (`openSession`, parsanol-rs#1208). */
+export function sessionAvailable(module) {
+    return typeof artifactDoor(module, "openSession") === "function";
+}
+/**
+ * An edit-aware parse session over one artifact entry (parsanol-rs#1208):
+ * the engine's retained walker session (the keystroke lane,
+ * `parse_with_edit_retained`) splices only the edited region and keeps the
+ * untouched subtrees and memo entries across edits. Open with
+ * {@link PargRuntimeCore.openSession}.
+ *
+ * The session owns its current text, initially empty: `edit(offset,
+ * deleteLen, insert)` replaces the UTF-16 span `[offset, offset +
+ * deleteLen)` with `insert` and re-parses (the first edit — e.g.
+ * `edit(0, 0, document)` — is a cold parse). `parseShape()` returns the
+ * same tree a fresh `PargRuntime.parseShape` of the session's text
+ * returns; `parseShapeBinary()` returns the PSW1 wire.
+ */
+export class PargSession {
+    runtime;
+    native;
+    broken = false;
+    disposed = false;
+    /** @internal Constructed by PargRuntimeCore.openSession. */
+    constructor(runtime, session) {
+        this.runtime = runtime;
+        this.native = session;
+    }
+    live() {
+        if (this.disposed)
+            throw new Error("session already disposed");
+        if (this.broken)
+            throw new Error("session was invalidated by an engine trap; open a new session");
+        return this.native;
+    }
+    guard(call) {
+        const session = this.live();
+        try {
+            return call(session);
+        }
+        catch (error) {
+            if (isEngineTrap(error)) {
+                this.broken = true;
+                this.runtime.noteEngineTrap(error);
+            }
+            return rethrowNative(error);
+        }
+    }
+    /** Apply one edit and re-parse: replace the UTF-16 span `[offset,
+     * offset + deleteLen)` of the session's text with `insert` (JavaScript
+     * string indexes, the coordinates `String.prototype.slice` and the edit
+     * traces use). The first edit — e.g. `edit(0, 0, document)` — is a cold
+     * parse. Throws on a syntax error; the session keeps the spliced text
+     * and recovers on the next edit. */
+    edit(offset, deleteLen, insert) {
+        if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(deleteLen) || deleteLen < 0) {
+            throw new RangeError("edit offset and deleteLen must be non-negative integers");
+        }
+        this.guard(session => session.edit(offset, deleteLen, insert));
+    }
+    /** The shaped tree of the session's current text: the same tree a fresh
+     * {@link PargRuntimeCore.parseShape} of that text returns. */
+    parseShape() {
+        return this.guard(session => {
+            if (typeof session.parseShapeBinary === "function") {
+                return decodeShapeBinary(session.parseShapeBinary());
+            }
+            return JSON.parse(session.parseShape());
+        });
+    }
+    /** The PSW1 binary shaped-tree wire of the session's current text (the
+     * bytes `parseShape` decodes). Throws when the engine predates the
+     * binary door. */
+    parseShapeBinary() {
+        return this.guard(session => {
+            if (typeof session.parseShapeBinary !== "function") {
+                throw new Error("native engine does not expose the PSW1 binary shape wire");
+            }
+            return session.parseShapeBinary();
+        });
+    }
+    /** Session counters of the most recent parse. */
+    stats() {
+        return JSON.parse(this.guard(session => session.stats()));
+    }
+    /** Release the native session. Idempotent. */
+    dispose() {
+        if (this.disposed)
+            return;
+        this.disposed = true;
+        if (this.broken)
+            return;
+        try {
+            this.native.free?.();
+        }
+        catch { /* a trap skipped the Rust drop; GC reclaims */ }
+    }
+}
 export const CONSTRAINED_EXPORT_ABI_MISSING = "the loaded engine predates the constrained-decoding export (parsanol >= 0.20.16)";
 /** Whether the engine's artifact carries the constrained-decoding export
  * (`export`). */
@@ -391,14 +491,37 @@ export class PargRuntimeCore {
             return call(this.artifact);
         }
         catch (error) {
-            if (this.resetEngine && isEngineTrap(error)) {
-                this.resetEngine(this.module);
-                try {
-                    this.rebind();
-                }
-                catch { /* retried on the next call */ }
-            }
+            this.noteEngineTrap(error);
             throw error;
+        }
+    }
+    /** @internal Drop and rebind the engine after a trap observed inside a
+     * native call (a session call uses the same recovery). */
+    noteEngineTrap(error) {
+        if (this.resetEngine && isEngineTrap(error)) {
+            this.resetEngine(this.module);
+            try {
+                this.rebind();
+            }
+            catch { /* retried on the next call */ }
+        }
+    }
+    /** Open an edit-aware parse session over this runtime's entry
+     * (parsanol-rs#1208): the engine's retained walker session splices only
+     * the edited region and keeps the untouched subtrees and memo entries
+     * across edits. The session owns its text, initially empty:
+     * `session.edit(0, 0, document)` seeds it with a cold parse. */
+    openSession() {
+        try {
+            return this.native(artifact => {
+                const open = artifact.openSession;
+                if (typeof open !== "function")
+                    throw new Error(SESSION_ABI_MISSING);
+                return new PargSession(this, open.call(artifact, this.entry));
+            });
+        }
+        catch (error) {
+            return rethrowNative(error);
         }
     }
     /** Rebuild the artifact on the current engine. The old handle belongs to

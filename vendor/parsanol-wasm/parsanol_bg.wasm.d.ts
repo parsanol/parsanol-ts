@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_pargartifactjs_free: (a: number, b: number) => void;
+export const __wbg_pargsessionjs_free: (a: number, b: number) => void;
 export const __wbg_wasmparser_free: (a: number, b: number) => void;
 export const canonicalJson: (a: number, b: number) => [number, number, number, number];
 export const canonicalSha256: (a: number, b: number) => [number, number, number, number];
@@ -17,6 +18,7 @@ export const pargartifactjs_export: (a: number, b: number, c: number, d: number)
 export const pargartifactjs_from_bytes: (a: number, b: number) => [number, number, number];
 export const pargartifactjs_generate: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const pargartifactjs_new: (a: number, b: number) => [number, number, number];
+export const pargartifactjs_openSession: (a: number, b: number, c: number) => [number, number, number];
 export const pargartifactjs_parseAndBind: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const pargartifactjs_parseShape: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
 export const pargartifactjs_parseShapeBinary: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
@@ -30,6 +32,10 @@ export const pargartifactjs_schema: (a: number) => [number, number, number];
 export const pargartifactjs_schemaTypescript: (a: number) => [number, number, number];
 export const pargartifactjs_semanticsHash: (a: number) => any;
 export const pargartifactjs_smallEnvelopeJson: (a: number) => [number, number];
+export const pargsessionjs_edit: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const pargsessionjs_parseShape: (a: number) => [number, number, number];
+export const pargsessionjs_parseShapeBinary: (a: number) => [number, number, number, number];
+export const pargsessionjs_stats: (a: number) => any;
 export const renderTemplates: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const setPanicHook: () => void;
 export const wasmParserFromPackedArtifact: (a: number, b: number, c: number, d: number) => [number, number, number];

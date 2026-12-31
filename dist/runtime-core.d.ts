@@ -53,6 +53,94 @@ export declare function exportTextOf(module: WasmModule): (envelopeJson: string,
  * (`parseShapeBinary`, parsanol-rs#1189). When absent, `parseShape` reads
  * the JSON wire as before. */
 export declare function shapeBinaryAvailable(module: WasmModule): boolean;
+export declare const SESSION_ABI_MISSING = "the loaded engine predates the edit-aware parse session (parsanol-rs#1208; newer than 1.8.41)";
+/** Whether the engine's artifact carries the edit-aware parse session
+ * (`openSession`, parsanol-rs#1208). */
+export declare function sessionAvailable(module: WasmModule): boolean;
+/** The native session handle the engine's `openSession` returns. The
+ * binary shape door is optional so an engine exposing only the JSON wire
+ * keeps working. */
+interface PargSessionJs {
+    edit(offset: number, deleteLen: number, insert: string): void;
+    parseShape(): string;
+    parseShapeBinary?(): Uint8Array;
+    stats(): string;
+    free?(): void;
+}
+/** Session counters of the engine's edit-aware parse session
+ * (parsanol-rs#1208): the most recent parse's counters, the reuse class
+ * and the session's sizes. `input_len` is bytes. */
+export interface SessionStats {
+    /** "retained" (the walker's retained incremental session — the keystroke
+     * lane) or "fallback" (an ascii-state-match entry: every edit is a full
+     * parse through the artifact's own path). */
+    mode: string;
+    hits: number;
+    misses: number;
+    stores: number;
+    entries: number;
+    kept_prefix: number;
+    shifted_suffix: number;
+    dropped: number;
+    /** The most recent parse ran without a previous tree (the first edit,
+     * or the first after a failure). */
+    cold: boolean;
+    compacted: boolean;
+    reusable: boolean;
+    memo_len: number;
+    input_len: number;
+    compactions: number;
+    /** Retained-engine counters (present when `mode` is "retained"). */
+    hit_rate?: number;
+    max_entries?: number;
+    recycles?: number;
+    spliced_parses?: number;
+    spliced_deep?: number;
+    spliced_fastpath?: number;
+    memory_bytes?: number;
+}
+/**
+ * An edit-aware parse session over one artifact entry (parsanol-rs#1208):
+ * the engine's retained walker session (the keystroke lane,
+ * `parse_with_edit_retained`) splices only the edited region and keeps the
+ * untouched subtrees and memo entries across edits. Open with
+ * {@link PargRuntimeCore.openSession}.
+ *
+ * The session owns its current text, initially empty: `edit(offset,
+ * deleteLen, insert)` replaces the UTF-16 span `[offset, offset +
+ * deleteLen)` with `insert` and re-parses (the first edit — e.g.
+ * `edit(0, 0, document)` — is a cold parse). `parseShape()` returns the
+ * same tree a fresh `PargRuntime.parseShape` of the session's text
+ * returns; `parseShapeBinary()` returns the PSW1 wire.
+ */
+export declare class PargSession {
+    private readonly runtime;
+    private readonly native;
+    private broken;
+    private disposed;
+    /** @internal Constructed by PargRuntimeCore.openSession. */
+    constructor(runtime: PargRuntimeCore, session: PargSessionJs);
+    private live;
+    private guard;
+    /** Apply one edit and re-parse: replace the UTF-16 span `[offset,
+     * offset + deleteLen)` of the session's text with `insert` (JavaScript
+     * string indexes, the coordinates `String.prototype.slice` and the edit
+     * traces use). The first edit — e.g. `edit(0, 0, document)` — is a cold
+     * parse. Throws on a syntax error; the session keeps the spliced text
+     * and recovers on the next edit. */
+    edit(offset: number, deleteLen: number, insert: string): void;
+    /** The shaped tree of the session's current text: the same tree a fresh
+     * {@link PargRuntimeCore.parseShape} of that text returns. */
+    parseShape(): unknown;
+    /** The PSW1 binary shaped-tree wire of the session's current text (the
+     * bytes `parseShape` decodes). Throws when the engine predates the
+     * binary door. */
+    parseShapeBinary(): Uint8Array;
+    /** Session counters of the most recent parse. */
+    stats(): SessionStats;
+    /** Release the native session. Idempotent. */
+    dispose(): void;
+}
 export declare const CONSTRAINED_EXPORT_ABI_MISSING = "the loaded engine predates the constrained-decoding export (parsanol >= 0.20.16)";
 /** Whether the engine's artifact carries the constrained-decoding export
  * (`export`). */
@@ -211,6 +299,15 @@ export declare class PargRuntimeCore {
      * refused input cannot break every later parse in the process. The
      * original error is rethrown unchanged. */
     private native;
+    /** @internal Drop and rebind the engine after a trap observed inside a
+     * native call (a session call uses the same recovery). */
+    noteEngineTrap(error: unknown): void;
+    /** Open an edit-aware parse session over this runtime's entry
+     * (parsanol-rs#1208): the engine's retained walker session splices only
+     * the edited region and keeps the untouched subtrees and memo entries
+     * across edits. The session owns its text, initially empty:
+     * `session.edit(0, 0, document)` seeds it with a cold parse. */
+    openSession(): PargSession;
     /** Rebuild the artifact on the current engine. The old handle belongs to
      * the dropped instance and is not freed through it. */
     private rebind;

@@ -58,6 +58,23 @@ export class PargArtifactJs {
      */
     constructor(artifact_json: string);
     /**
+     * Open an edit-aware parse session over `entry` (parsanol-rs#1208).
+     *
+     * The session owns its current text (initially empty) and re-parses
+     * edits incrementally through the engine's retained walker session
+     * (`IncrementalParser`, the keystroke lane): `edit(offset,
+     * deleteLen, insert)` splices the text and re-parses only the region
+     * the edit touched, and `parseShape` / `parseShapeBinary` return the
+     * same shaped-tree wire a fresh parse of that text returns
+     * (byte-identical). The first edit — e.g. `edit(0, 0, document)` —
+     * is a cold parse.
+     *
+     * An entry with an ascii-state-match policy still opens a session:
+     * every edit is a full parse through the artifact's own path (the
+     * same tree and error surface, no reuse).
+     */
+    openSession(entry: string): PargSessionJs;
+    /**
      * Parse and bind in one step: the bound attribute hash as JSON.
      *
      * Returns `{}` when the entry declares no `bindings` block — the
@@ -137,6 +154,66 @@ export class PargArtifactJs {
      * preprocess steps and tables, the tests.
      */
     smallEnvelopeJson(): string;
+}
+
+/**
+ * An edit-aware parse session over one entry of a PARG artifact
+ * (parsanol-rs#1208).
+ *
+ * Open with `artifact.openSession(entry)`. The session owns its current
+ * text (initially empty): `edit(offset, deleteLen, insert)` replaces
+ * the UTF-16 span `[offset, offset + deleteLen)` of that text with
+ * `insert` and re-parses through the engine's retained walker session
+ * (`IncrementalParser`, the keystroke lane), re-parsing only the region
+ * the edit touched. The first edit — e.g. `edit(0, 0, document)` — is a
+ * cold parse.
+ *
+ * `parseShape()` / `parseShapeBinary()` return the shaped tree of the
+ * session's current text in the same wires a fresh
+ * `PargArtifactJs.parseShape` / `parseShapeBinary` of that text returns
+ * (byte-identical). The retained tree is adopted into the session's
+ * scratch arena and normalized there, so materializing the shape never
+ * writes to the incremental session's arena.
+ */
+export class PargSessionJs {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Apply one edit and re-parse: replace the UTF-16 span
+     * `[offset, offset + delete_len)` of the session's current text with
+     * `insert`, then re-parse incrementally through the engine's retained
+     * session (a cold parse for the first edit, or after a failed
+     * parse). Offsets are JavaScript string indexes (UTF-16 code units,
+     * the coordinates `String.prototype.slice` and the edit traces use);
+     * ASCII text maps 1:1 to bytes.
+     *
+     * A syntax failure throws `Parse error: ...` and leaves the session
+     * without a tree; the next edit re-seeds from the edited text. The
+     * text is updated before the parse, so after a failed edit the
+     * session's text is the spliced one.
+     */
+    edit(offset: number, delete_len: number, insert: string): void;
+    /**
+     * The shaped tree of the session's current text as the `PSW1`
+     * binary wire (byte-identical to
+     * `PargArtifactJs.parseShapeBinary(entry, text)` of that text).
+     */
+    parseShapeBinary(): Uint8Array;
+    /**
+     * The shaped tree of the session's current text as shape JSON text
+     * (byte-identical to `PargArtifactJs.parseShape(entry, text)` of
+     * that text).
+     */
+    parseShape(): string;
+    /**
+     * Session counters of the most recent parse, as JSON text: `mode`
+     * ("retained" | "fallback"), `reusable`, `input_len` (bytes), the
+     * walker's memo counters (`hits`, `misses`, `entries`, `max_entries`,
+     * `recycles`, `spliced_parses`, `spliced_deep`, `spliced_fastpath`)
+     * and `cold` (the most recent parse ran without a previous tree).
+     */
+    stats(): string;
 }
 
 /**
@@ -298,6 +375,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_pargartifactjs_free: (a: number, b: number) => void;
+    readonly __wbg_pargsessionjs_free: (a: number, b: number) => void;
     readonly __wbg_wasmparser_free: (a: number, b: number) => void;
     readonly canonicalJson: (a: number, b: number) => [number, number, number, number];
     readonly canonicalSha256: (a: number, b: number) => [number, number, number, number];
@@ -313,6 +391,7 @@ export interface InitOutput {
     readonly pargartifactjs_from_bytes: (a: number, b: number) => [number, number, number];
     readonly pargartifactjs_generate: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly pargartifactjs_new: (a: number, b: number) => [number, number, number];
+    readonly pargartifactjs_openSession: (a: number, b: number, c: number) => [number, number, number];
     readonly pargartifactjs_parseAndBind: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly pargartifactjs_parseShape: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly pargartifactjs_parseShapeBinary: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
@@ -326,6 +405,10 @@ export interface InitOutput {
     readonly pargartifactjs_schemaTypescript: (a: number) => [number, number, number];
     readonly pargartifactjs_semanticsHash: (a: number) => any;
     readonly pargartifactjs_smallEnvelopeJson: (a: number) => [number, number];
+    readonly pargsessionjs_edit: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly pargsessionjs_parseShape: (a: number) => [number, number, number];
+    readonly pargsessionjs_parseShapeBinary: (a: number) => [number, number, number, number];
+    readonly pargsessionjs_stats: (a: number) => any;
     readonly renderTemplates: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly setPanicHook: () => void;
     readonly wasmParserFromPackedArtifact: (a: number, b: number, c: number, d: number) => [number, number, number];
