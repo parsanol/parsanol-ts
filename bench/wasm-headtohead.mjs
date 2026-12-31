@@ -4,8 +4,9 @@
 //   1. raw parse throughput (us/byte) on the shared JSON corpus,
 //   2. artifact / grammar load (packed .pargc vs Parser.init + Language.load),
 //   3. keystroke incremental step (tree-sitter Tree.edit + re-parse; the
-//      parsanol wasm surface exposes no incremental entry point, so its
-//      fallback full re-parse is measured and the gap is named).
+//      parsanol session door `PargRuntime.openSession()` -> `edit()` +
+//      `parseShape()` when the engine carries it — parsanol-rs#1208 — and
+//      the full re-parse fallback on older engines when it does not).
 //
 // Usage:
 //   node bench/wasm-headtohead.mjs [--quick] [--json <path>]
@@ -148,6 +149,10 @@ function treeRangeHash(tree) {
 
 function spliceEdit(text, edit) {
   return text.slice(0, edit.pos) + edit.text + text.slice(edit.pos + edit.del);
+}
+
+function bytesEqual(a, b) {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
 }
 
 function treeSitterEdit(text, next, edit) {
@@ -689,20 +694,26 @@ async function main() {
   const wasmParserMethods = vendorWasm.WasmParser?.prototype
     ? Object.getOwnPropertyNames(vendorWasm.WasmParser.prototype)
     : [];
+  const sessionClassMethods = vendorWasm.PargSessionJs?.prototype
+    ? Object.getOwnPropertyNames(vendorWasm.PargSessionJs.prototype)
+    : [];
   const vendorIncremental = [
     ...vendorExportNames.filter((name) => incrementalPattern.test(name)),
     ...wasmParserMethods.filter((name) => incrementalPattern.test(name)),
+    ...sessionClassMethods.filter((name) => incrementalPattern.test(name)),
   ];
   const parsanolApi = {
     runtime_methods: runtimeMethods,
     artifact_methods: artifactMethods,
     vendor_wasm_exports: vendorExportNames,
     wasm_parser_methods: wasmParserMethods,
+    session_class_methods: sessionClassMethods,
     incremental_api_found: [
       ...incrementalApiFound,
       ...vendorIncremental.map((n) => `vendor:${n}`),
     ],
   };
+  const sessionAvailable = PargRuntime.sessionAvailable();
 
   const traceSpecs = [
     {
@@ -720,6 +731,7 @@ async function main() {
   ];
 
   const tsIncremental = [];
+  const parsanolSession = [];
   for (const spec of traceSpecs) {
     const doc = docs.find((d) => d.name === spec.doc);
     const trace = JSON.parse(
@@ -732,29 +744,74 @@ async function main() {
     if (!tree || tree.rootNode.hasError || tree.rootNode.endIndex !== text.length) {
       throw new Error(`tree-sitter initial parse failed (${spec.doc})`);
     }
+    let session = null;
+    let psSeed = null;
+    if (sessionAvailable) {
+      session = psRt.openSession();
+      psSeed = measureSync(() => session.edit(0, 0, text));
+      const seedShape = session.parseShape();
+      const seedFresh = psRt.parseShape(text);
+      if (JSON.stringify(seedShape) !== JSON.stringify(seedFresh)) {
+        throw new Error(`parsanol session seed tree diverged (${spec.doc})`);
+      }
+    }
     const incrWall = [];
     const incrCpu = [];
     const freshWall = [];
     const freshCpu = [];
+    const psEditWall = [];
+    const psEditCpu = [];
+    const psShapeWall = [];
+    const psShapeCpu = [];
+    const psFreshWall = [];
+    const psFreshCpu = [];
     let cleanCount = 0;
     let sexprOk = 0;
     let rangeChecked = 0;
     let rangeOk = 0;
+    let psTreesOk = 0;
+    let psWireChecked = 0;
+    let psWireOk = 0;
     for (let i = 0; i < edits.length; i++) {
       const edit = edits[i];
       const next = spliceEdit(text, edit);
       const editInput = treeSitterEdit(text, next, edit);
 
-      const inc = measureSync(() => {
-        tree.edit(editInput);
-        return tsParser.parse(next, tree);
-      });
-      const newTree = inc.out;
+      // Interleave the two engines' incremental steps (alternating order)
+      // so a load spike hits both arms alike.
+      let tsInc;
+      let psInc;
+      if (i % 2 === 0) {
+        tsInc = measureSync(() => {
+          tree.edit(editInput);
+          return tsParser.parse(next, tree);
+        });
+        if (session) psInc = measureSync(() => session.edit(edit.pos, edit.del, edit.text));
+      } else {
+        if (session) psInc = measureSync(() => session.edit(edit.pos, edit.del, edit.text));
+        tsInc = measureSync(() => {
+          tree.edit(editInput);
+          return tsParser.parse(next, tree);
+        });
+      }
+      const newTree = tsInc.out;
       if (!newTree) throw new Error(`incremental parse returned null (${spec.doc} step ${i})`);
-      incrWall.push(inc.wallUs);
-      incrCpu.push(inc.cpuUs);
+      incrWall.push(tsInc.wallUs);
+      incrCpu.push(tsInc.cpuUs);
+      if (session) {
+        psEditWall.push(psInc.wallUs);
+        psEditCpu.push(psInc.cpuUs);
+      }
 
-      const freshTimed = measureSync(() => tsParser.parse(next));
+      let freshTimed;
+      let psFreshTimed;
+      if (i % 2 === 0) {
+        freshTimed = measureSync(() => tsParser.parse(next));
+        if (session) psFreshTimed = measureSync(() => psRt.parseShape(next));
+      } else {
+        if (session) psFreshTimed = measureSync(() => psRt.parseShape(next));
+        freshTimed = measureSync(() => tsParser.parse(next));
+      }
       const fresh = freshTimed.out;
       if (!fresh) throw new Error(`fresh parse returned null (${spec.doc} step ${i})`);
       freshWall.push(freshTimed.wallUs);
@@ -778,6 +835,28 @@ async function main() {
       if (i % spec.rangeHashEvery === 0 || i === edits.length - 1) {
         rangeChecked += 1;
         if (treeRangeHash(newTree) === treeRangeHash(fresh)) rangeOk += 1;
+      }
+
+      if (session) {
+        psFreshWall.push(psFreshTimed.wallUs);
+        psFreshCpu.push(psFreshTimed.cpuUs);
+        // The session's shaped tree after the edit: normalize + PSW1 wire
+        // + JS decode, the full keystroke-to-tree step a consumer reads.
+        const shape = measureSync(() => session.parseShape());
+        psShapeWall.push(shape.wallUs);
+        psShapeCpu.push(shape.cpuUs);
+        if (JSON.stringify(shape.out) === JSON.stringify(psFreshTimed.out)) {
+          psTreesOk += 1;
+        } else {
+          throw new Error(`parsanol session tree diverged (${spec.doc} step ${i})`);
+        }
+        // Sampled byte-identity of the PSW1 wire against a fresh render.
+        if (i % spec.rangeHashEvery === 0 || i === edits.length - 1) {
+          psWireChecked += 1;
+          const wire = session.parseShapeBinary();
+          const freshWire = psRt.artifact.parseShapeBinary(psRt.entry, next);
+          if (bytesEqual(wire, freshWire)) psWireOk += 1;
+        }
       }
 
       tree.delete();
@@ -807,61 +886,104 @@ async function main() {
       incremental_p50_speedup_vs_fresh_cpu:
         stats(freshCpu).p50 / stats(incrCpu).p50,
     });
+    if (session) {
+      const finalStats = session.stats();
+      const psEditPlusShapeWall = psEditWall.map((v, k) => v + psShapeWall[k]);
+      const psEditPlusShapeCpu = psEditCpu.map((v, k) => v + psShapeCpu[k]);
+      parsanolSession.push({
+        doc: spec.doc,
+        trace: spec.trace,
+        edits_total: allEdits.length,
+        steps: edits.length,
+        seed_parse: {
+          wall: psSeed.wallUs,
+          cpu: psSeed.cpuUs,
+        },
+        identity: {
+          trees_ok: psTreesOk,
+          wire_checked: psWireChecked,
+          wire_ok: psWireOk,
+        },
+        stats: finalStats,
+        incremental_edit_plus_parse: {
+          wall: stats(psEditWall),
+          cpu: stats(psEditCpu),
+        },
+        shape_render_and_decode: {
+          wall: stats(psShapeWall),
+          cpu: stats(psShapeCpu),
+        },
+        incremental_edit_plus_shape: {
+          wall: stats(psEditPlusShapeWall),
+          cpu: stats(psEditPlusShapeCpu),
+        },
+        fresh_parse: {
+          wall: stats(psFreshWall),
+          cpu: stats(psFreshCpu),
+        },
+        incremental_p50_speedup_vs_fresh_cpu:
+          stats(psFreshCpu).p50 / stats(psEditCpu).p50,
+      });
+      session.dispose();
+    }
     tree.delete();
   }
 
-  // parsanol's fallback: the wasm surface has no incremental entry point, so
-  // the cheapest per-keystroke step is a full re-parse. Measure it over the
-  // same traces: every step on doc0, a sampled subset on doc3 (the per-step
-  // cost equals the raw-parse row for the same document).
+  // parsanol's fallback on an engine without the session door: the cheapest
+  // per-keystroke step is a full re-parse. Measure it over the same traces:
+  // every step on doc0, a sampled subset on doc3 (the per-step cost equals
+  // the raw-parse row for the same document).
   const parsanolFallback = [];
-  for (const spec of traceSpecs) {
-    const doc = docs.find((d) => d.name === spec.doc);
-    const trace = JSON.parse(
-      readFileSync(join(tracesDir, spec.trace), "utf8"),
-    );
-    const allEdits = trace.edits;
-    const limit = QUICK ? spec.quickSteps : allEdits.length;
-    const doc3Samples = new Set([0, 49, 99, 149, 199]);
-    let text = doc.text;
-    const wall = [];
-    const cpu = [];
-    let okCount = 0;
-    let timed = 0;
-    for (let i = 0; i < limit; i++) {
-      const edit = allEdits[i];
-      text = spliceEdit(text, edit);
-      const shouldTime =
-        spec.doc !== "doc3.json" ||
-        doc3Samples.has(i) ||
-        i === limit - 1;
-      if (!shouldTime) continue;
-      const t = measureSync(() => psRt.parseShape(text));
-      if (!t.out || typeof t.out !== "object") {
-        throw new Error(`parsanol fallback parse failed (${spec.doc} step ${i})`);
+  if (!sessionAvailable) {
+    for (const spec of traceSpecs) {
+      const doc = docs.find((d) => d.name === spec.doc);
+      const trace = JSON.parse(
+        readFileSync(join(tracesDir, spec.trace), "utf8"),
+      );
+      const allEdits = trace.edits;
+      const limit = QUICK ? spec.quickSteps : allEdits.length;
+      const doc3Samples = new Set([0, 49, 99, 149, 199]);
+      let text = doc.text;
+      const wall = [];
+      const cpu = [];
+      let okCount = 0;
+      let timed = 0;
+      for (let i = 0; i < limit; i++) {
+        const edit = allEdits[i];
+        text = spliceEdit(text, edit);
+        const shouldTime =
+          spec.doc !== "doc3.json" ||
+          doc3Samples.has(i) ||
+          i === limit - 1;
+        if (!shouldTime) continue;
+        const t = measureSync(() => psRt.parseShape(text));
+        if (!t.out || typeof t.out !== "object") {
+          throw new Error(`parsanol fallback parse failed (${spec.doc} step ${i})`);
+        }
+        wall.push(t.wallUs);
+        cpu.push(t.cpuUs);
+        okCount += 1;
+        timed += 1;
       }
-      wall.push(t.wallUs);
-      cpu.push(t.cpuUs);
-      okCount += 1;
-      timed += 1;
+      parsanolFallback.push({
+        doc: spec.doc,
+        trace: spec.trace,
+        edits_total: allEdits.length,
+        steps_advanced: limit,
+        steps_timed: timed,
+        ok: okCount,
+        full_reparse_fallback: {
+          wall: stats(wall),
+          cpu: stats(cpu),
+        },
+      });
     }
-    parsanolFallback.push({
-      doc: spec.doc,
-      trace: spec.trace,
-      edits_total: allEdits.length,
-      steps_advanced: limit,
-      steps_timed: timed,
-      ok: okCount,
-      full_reparse_fallback: {
-        wall: stats(wall),
-        cpu: stats(cpu),
-      },
-    });
   }
 
   const incremental = {
     parsanol_api: parsanolApi,
     tree_sitter: tsIncremental,
+    parsanol_session: parsanolSession,
     parsanol_fallback: parsanolFallback,
     loadavg_after: loadavgNow(),
   };
@@ -937,6 +1059,19 @@ async function main() {
   for (const row of incremental.tree_sitter) {
     out.push(
       `tree-sitter ${row.doc} (${row.steps}/${row.edits_total} steps): identity clean ${row.identity.clean}/${row.steps}, sexpr ${row.identity.sexpr_ok}/${row.steps}, range ${row.identity.range_ok}/${row.identity.range_checked} checked | edit+parse wall ${fmtStats(row.incremental_edit_plus_parse.wall)} cpu ${fmtStats(row.incremental_edit_plus_parse.cpu)} | fresh wall ${fmtStats(row.fresh_parse.wall)} cpu ${fmtStats(row.fresh_parse.cpu)} | p50 CPU speedup ${row.incremental_p50_speedup_vs_fresh_cpu.toFixed(1)}x`,
+    );
+  }
+  for (const row of incremental.parsanol_session) {
+    out.push(
+      `parsanol session ${row.doc} (${row.steps}/${row.edits_total} steps): identity trees ${row.identity.trees_ok}/${row.steps}, wire ${row.identity.wire_ok}/${row.identity.wire_checked} checked | edit+parse wall ${fmtStats(row.incremental_edit_plus_parse.wall)} cpu ${fmtStats(row.incremental_edit_plus_parse.cpu)} | edit+shape wall ${fmtStats(row.incremental_edit_plus_shape.wall)} cpu ${fmtStats(row.incremental_edit_plus_shape.cpu)} | fresh wall ${fmtStats(row.fresh_parse.wall)} cpu ${fmtStats(row.fresh_parse.cpu)} | p50 CPU edit+parse speedup vs fresh ${row.incremental_p50_speedup_vs_fresh_cpu.toFixed(1)}x | p50 CPU edit+shape speedup vs fresh ${(row.fresh_parse.cpu.p50 / row.incremental_edit_plus_shape.cpu.p50).toFixed(1)}x`,
+    );
+  }
+  for (const row of incremental.parsanol_session) {
+    const ts = incremental.tree_sitter.find((r) => r.doc === row.doc);
+    if (!ts) continue;
+    const ratio = row.incremental_edit_plus_parse.wall.p50 / ts.incremental_edit_plus_parse.wall.p50;
+    out.push(
+      `incremental edit+parse p50 ${row.doc}: parsanol session wall ${row.incremental_edit_plus_parse.wall.p50.toFixed(1)} us / cpu ${row.incremental_edit_plus_parse.cpu.p50.toFixed(1)} us vs tree-sitter wall ${ts.incremental_edit_plus_parse.wall.p50.toFixed(1)} us / cpu ${ts.incremental_edit_plus_parse.cpu.p50.toFixed(1)} us (ratio wall ${ratio.toFixed(2)}x)`,
     );
   }
   for (const row of incremental.parsanol_fallback) {

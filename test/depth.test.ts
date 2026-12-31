@@ -45,12 +45,13 @@ describe('typed WASM call-depth resources',()=>{
     const rt=runtime();
     try{
       for(const failure of [new WebAssembly.RuntimeError('memory access out of bounds'),new RangeError('Maximum call stack size exceeded')]){
-        // The runtime reads the PSW1 binary door when the engine exposes
-        // it (parsanol-rs#1189) and the JSON door otherwise; inject the
-        // failing call through whichever lane this artifact uses. A trap
-        // rebinds the artifact, so look it up per iteration.
+        // The runtime reads the UTF-8 byte door when the engine exposes it
+        // (rs#1209), else the PSW1 binary door (parsanol-rs#1189), else the
+        // JSON door; inject the failing call through whichever lane this
+        // artifact uses. A trap rebinds the artifact, so look it up per
+        // iteration.
         const artifact=rt.artifact as unknown as Record<string,unknown>;
-        const lane=typeof artifact.parseShapeBinary==='function'?'parseShapeBinary':'parseShape';
+        const lane=typeof artifact.parseShapeBinaryUtf8==='function'?'parseShapeBinaryUtf8':typeof artifact.parseShapeBinary==='function'?'parseShapeBinary':'parseShape';
         artifact[lane]=()=>{throw failure;};assert.throws(()=>rt.parseShape('x'),error=>error===failure);
       }
     }finally{rt.artifact.free();}

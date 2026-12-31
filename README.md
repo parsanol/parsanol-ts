@@ -143,6 +143,41 @@ const r = rt.parseShapeRecovering("ab 4");
 The strict `parseShape` contract is unchanged; recovery is the
 editors-and-linters answer.
 
+## Incremental parse sessions (parsanol-rs#1208)
+
+`openSession()` opens an edit-aware parse session over the runtime's entry
+(`PargRuntime.sessionAvailable()` reports whether the vendored engine
+carries the door). The engine's retained walker session splices only the
+edited region and keeps the untouched subtrees and memo entries across
+edits; `parseShape()` returns the same tree a fresh `parseShape` of the
+session's text returns.
+
+```ts
+const session = rt.openSession();
+session.edit(0, 0, document);                  // seed: cold parse of the text
+for (const edit of edits) {
+  session.edit(edit.pos, edit.del, edit.text); // splice + incremental parse
+  const shape = session.parseShape();          // same tree as rt.parseShape(text)
+}
+session.dispose();
+```
+
+- `edit(offset, deleteLen, insert)` replaces the UTF-16 span
+  `[offset, offset + deleteLen)` of the session's text (JavaScript string
+  indexes, the coordinates `String.prototype.slice` uses) and re-parses;
+  the first edit — e.g. `edit(0, 0, document)` — is a cold parse. A
+  syntax failure throws `Parse error: ...` and the next edit re-seeds
+  from a cold parse.
+- `parseShape()` / `parseShapeBinary()` return the session's tree in the
+  same wires a fresh `parseShape` / `parseShapeBinary` of its text
+  returns (byte-identical).
+- `stats()` returns the engine's session counters (`hits`, `misses`,
+  `kept_prefix`, `shifted_suffix`, `dropped`, `cold`, `compacted`,
+  `reusable`, `memo_len`, `input_len`, `compactions`, `mode`).
+- An entry grammar outside the bytecode VM (state atoms) still opens a
+  session: every edit is a full parse through the artifact's own path
+  (`stats().mode === "fallback"`).
+
 ## Structured parse diagnostics (engine >= 1.8.16)
 
 `parseShapeDiagnostic` returns the machine-readable diagnostic every

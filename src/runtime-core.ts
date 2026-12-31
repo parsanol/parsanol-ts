@@ -155,6 +155,9 @@ interface ArtifactDoors {
   /** The PSW1 binary shaped-tree wire (parsanol-rs#1189; the first release
    * carrying it is newer than 1.8.39). */
   parseShapeBinary(entry: string, input: string): Uint8Array;
+  /** The edit-aware parse session (parsanol-rs#1208; the first release
+   * carrying it is newer than 1.8.41). */
+  openSession(entry: string): PargSessionJs;
   /** The constrained-decoding lowering (parsanol >= 0.20.16). */
   export(target: string, recovery: boolean): string;
   /** The render generation path (parsanol >= 0.20.19). */
@@ -174,6 +177,154 @@ function artifactDoor<K extends keyof ArtifactDoors>(
  * the JSON wire as before. */
 export function shapeBinaryAvailable(module: WasmModule): boolean {
   return typeof artifactDoor(module, "parseShapeBinary") === "function";
+}
+
+export const SESSION_ABI_MISSING =
+  "the loaded engine predates the edit-aware parse session (parsanol-rs#1208; newer than 1.8.41)";
+
+/** Whether the engine's artifact carries the edit-aware parse session
+ * (`openSession`, parsanol-rs#1208). */
+export function sessionAvailable(module: WasmModule): boolean {
+  return typeof artifactDoor(module, "openSession") === "function";
+}
+
+/** The native session handle the engine's `openSession` returns. The
+ * binary shape door is optional so an engine exposing only the JSON wire
+ * keeps working. */
+interface PargSessionJs {
+  edit(offset: number, deleteLen: number, insert: string): void;
+  parseShape(): string;
+  parseShapeBinary?(): Uint8Array;
+  stats(): string;
+  free?(): void;
+}
+
+/** Session counters of the engine's edit-aware parse session
+ * (parsanol-rs#1208): the most recent parse's counters, the reuse class
+ * and the session's sizes. `input_len` is bytes. */
+export interface SessionStats {
+  /** "retained" (the walker's retained incremental session — the keystroke
+   * lane) or "fallback" (an ascii-state-match entry: every edit is a full
+   * parse through the artifact's own path). */
+  mode: string;
+  hits: number;
+  misses: number;
+  stores: number;
+  entries: number;
+  kept_prefix: number;
+  shifted_suffix: number;
+  dropped: number;
+  /** The most recent parse ran without a previous tree (the first edit,
+   * or the first after a failure). */
+  cold: boolean;
+  compacted: boolean;
+  reusable: boolean;
+  memo_len: number;
+  input_len: number;
+  compactions: number;
+  /** Retained-engine counters (present when `mode` is "retained"). */
+  hit_rate?: number;
+  max_entries?: number;
+  recycles?: number;
+  spliced_parses?: number;
+  spliced_deep?: number;
+  spliced_fastpath?: number;
+  memory_bytes?: number;
+}
+
+/**
+ * An edit-aware parse session over one artifact entry (parsanol-rs#1208):
+ * the engine's retained walker session (the keystroke lane,
+ * `parse_with_edit_retained`) splices only the edited region and keeps the
+ * untouched subtrees and memo entries across edits. Open with
+ * {@link PargRuntimeCore.openSession}.
+ *
+ * The session owns its current text, initially empty: `edit(offset,
+ * deleteLen, insert)` replaces the UTF-16 span `[offset, offset +
+ * deleteLen)` with `insert` and re-parses (the first edit — e.g.
+ * `edit(0, 0, document)` — is a cold parse). `parseShape()` returns the
+ * same tree a fresh `PargRuntime.parseShape` of the session's text
+ * returns; `parseShapeBinary()` returns the PSW1 wire.
+ */
+export class PargSession {
+  private readonly runtime: PargRuntimeCore;
+  private readonly native: PargSessionJs;
+  private broken = false;
+  private disposed = false;
+
+  /** @internal Constructed by PargRuntimeCore.openSession. */
+  constructor(runtime: PargRuntimeCore, session: PargSessionJs) {
+    this.runtime = runtime;
+    this.native = session;
+  }
+
+  private live(): PargSessionJs {
+    if (this.disposed) throw new Error("session already disposed");
+    if (this.broken) throw new Error("session was invalidated by an engine trap; open a new session");
+    return this.native;
+  }
+
+  private guard<T>(call: (session: PargSessionJs) => T): T {
+    const session = this.live();
+    try {
+      return call(session);
+    } catch (error) {
+      if (isEngineTrap(error)) {
+        this.broken = true;
+        this.runtime.noteEngineTrap(error);
+      }
+      return rethrowNative(error);
+    }
+  }
+
+  /** Apply one edit and re-parse: replace the UTF-16 span `[offset,
+   * offset + deleteLen)` of the session's text with `insert` (JavaScript
+   * string indexes, the coordinates `String.prototype.slice` and the edit
+   * traces use). The first edit — e.g. `edit(0, 0, document)` — is a cold
+   * parse. Throws on a syntax error; the session keeps the spliced text
+   * and recovers on the next edit. */
+  edit(offset: number, deleteLen: number, insert: string): void {
+    if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(deleteLen) || deleteLen < 0) {
+      throw new RangeError("edit offset and deleteLen must be non-negative integers");
+    }
+    this.guard(session => session.edit(offset, deleteLen, insert));
+  }
+
+  /** The shaped tree of the session's current text: the same tree a fresh
+   * {@link PargRuntimeCore.parseShape} of that text returns. */
+  parseShape(): unknown {
+    return this.guard(session => {
+      if (typeof session.parseShapeBinary === "function") {
+        return decodeShapeBinary(session.parseShapeBinary());
+      }
+      return JSON.parse(session.parseShape());
+    });
+  }
+
+  /** The PSW1 binary shaped-tree wire of the session's current text (the
+   * bytes `parseShape` decodes). Throws when the engine predates the
+   * binary door. */
+  parseShapeBinary(): Uint8Array {
+    return this.guard(session => {
+      if (typeof session.parseShapeBinary !== "function") {
+        throw new Error("native engine does not expose the PSW1 binary shape wire");
+      }
+      return session.parseShapeBinary();
+    });
+  }
+
+  /** Session counters of the most recent parse. */
+  stats(): SessionStats {
+    return JSON.parse(this.guard(session => session.stats())) as SessionStats;
+  }
+
+  /** Release the native session. Idempotent. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.broken) return;
+    try { this.native.free?.(); } catch { /* a trap skipped the Rust drop; GC reclaims */ }
+  }
 }
 
 export const CONSTRAINED_EXPORT_ABI_MISSING =
@@ -522,12 +673,33 @@ export class PargRuntimeCore {
     try {
       return call(this.artifact);
     } catch (error) {
-      if (this.resetEngine && isEngineTrap(error)) {
-        this.resetEngine(this.module);
-        try { this.rebind(); } catch { /* retried on the next call */ }
-      }
+      this.noteEngineTrap(error);
       throw error;
     }
+  }
+
+  /** @internal Drop and rebind the engine after a trap observed inside a
+   * native call (a session call uses the same recovery). */
+  noteEngineTrap(error: unknown): void {
+    if (this.resetEngine && isEngineTrap(error)) {
+      this.resetEngine(this.module);
+      try { this.rebind(); } catch { /* retried on the next call */ }
+    }
+  }
+
+  /** Open an edit-aware parse session over this runtime's entry
+   * (parsanol-rs#1208): the engine's retained walker session splices only
+   * the edited region and keeps the untouched subtrees and memo entries
+   * across edits. The session owns its text, initially empty:
+   * `session.edit(0, 0, document)` seeds it with a cold parse. */
+  openSession(): PargSession {
+    try {
+      return this.native(artifact => {
+        const open = artifact.openSession;
+        if (typeof open !== "function") throw new Error(SESSION_ABI_MISSING);
+        return new PargSession(this, open.call(artifact, this.entry));
+      });
+    } catch (error) { return rethrowNative(error); }
   }
 
   /** Rebuild the artifact on the current engine. The old handle belongs to
