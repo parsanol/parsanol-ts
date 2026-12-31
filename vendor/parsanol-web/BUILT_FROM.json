@@ -1,25 +1,25 @@
 {
   "package": "@parsanol/wasm",
   "version": "1.7.40",
-  "crate_version": "1.8.40",
+  "crate_version": "1.8.41",
   "target": "web",
   "repository": "https://github.com/parsanol/parsanol-rs",
   "tarball": "https://registry.npmjs.org/@parsanol/wasm/-/wasm-1.7.40.tgz",
   "integrity": "sha512-tuNXgmEx9mWijNWYPrsHXTjVdvTrorpN1rEjGMDo+JdKQN6V/DmcJ0n/ZrkDJ7XIv8ieDNJu5ZEipXxVgJPMkQ==",
   "tarball_sha256": "9d823a706a521adf024e145e3d64f5c9c5efec105d8fb7df8d086b9ac180a93b",
   "files": {
-    "parsanol_bg.wasm": "0125cedd15c47ef459f994b5d511a302fde427d57d82a5e52e51d4532c8cedd1",
+    "parsanol_bg.wasm": "0065e63543e7fc562b04bb2d3da46519725a5041609c02a6edfc92a1ffbc6873",
     "parsanol.d.ts": "29fc339092a1d19ead29f4cd4d4b2d703b3cbb4cbf994ccf9b43479df317ba7a",
     "LICENSE": "47f4778bc0bfbeb3614d173dd1ec09ddd8cab994039193e2d3de2edcd7886c7e",
     "parsanol.js": "09c8df4c95c823cf45f82761aaaf86e3cdbe693718a9bb58e26db5badbdf97d6",
     "parsanol_bg.wasm.d.ts": "36145ef34ac8dda508772de4d9d1f8815acf3088a88a75e12652307caf357799",
     "README.md": "577c2d75ac98c331379a50698624b68c773eb4603648108f80f4399fde33d339"
   },
-  "source_commit": "caa15418ff85769496f8222474e614f1cb8474c4",
-  "built_source_commit": "caa15418ff85769496f8222474e614f1cb8474c4",
-  "source_tree": "5793ec065d2be54ba7f642907a2af961d132465a",
+  "source_commit": "7b451c8cee93e3f414e5543138a45e8976c9c124",
+  "built_source_commit": "7b451c8cee93e3f414e5543138a45e8976c9c124",
+  "source_tree": "301ffab49448ae2e15d836380962edd7277a784d",
   "unreleased_candidate": false,
   "built_source_tree_equal": true,
-  "lockfile_sha256": "3692a3f43897babbd5faed52f76336eccc99a4422d2c411892768abc727acdc6",
+  "lockfile_sha256": "c358889351d86a2ee7bec85f218ea1ab29a267cf638c8db509d325f56419986e",
   "wasm_stack_bytes": 8388608
 }
