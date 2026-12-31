@@ -28,6 +28,11 @@
 // order), table strings are shared across repeated values, and every length
 // and index is bounds-checked so a malformed wire is an error, not a hang
 // or a crash.
+//
+// rs#1209: the value walk is iterative (an explicit container stack) with
+// the single-byte varint common case inlined and a per-shape key list
+// resolved once, so the hot loop neither recurses nor re-reads the shape
+// spans; the wire is decoded on every `parseShape` call.
 const PSW1_MAGIC = [0x50, 0x53, 0x57, 0x31];
 const MAX_DEPTH = 1000;
 // A varint longer than 7 bytes can exceed the exact-integer range; the
@@ -45,6 +50,7 @@ export function decodeShapeBinary(bytes) {
         throw new Error("not a PSW1 wire");
     }
     let pos = PSW1_MAGIC.length;
+    const end = bytes.length;
     function truncated() {
         throw new Error("truncated PSW1 wire");
     }
@@ -52,7 +58,7 @@ export function decodeShapeBinary(bytes) {
         let value = 0;
         let scale = 1;
         for (let shift = 0; shift <= 63; shift += 7) {
-            if (pos >= bytes.length)
+            if (pos >= end)
                 truncated();
             const byte = bytes[pos++];
             if (shift === 63 && byte > 1)
@@ -69,7 +75,7 @@ export function decodeShapeBinary(bytes) {
         let shift = 0n;
         let p = start;
         for (;;) {
-            if (p >= bytes.length)
+            if (p >= end)
                 truncated();
             const byte = bytes[p++];
             if (shift === 63n && byte > 1)
@@ -82,12 +88,13 @@ export function decodeShapeBinary(bytes) {
                 throw new Error("PSW1 varint overflow");
         }
     }
+    /** zigzag-uvarint or plain-uvarint integer with the 64-bit fallback. */
     function readInteger(zigzag) {
         const start = pos;
         const raw = uvarint();
         if (pos - start > SAFE_VARINT_BYTES) {
-            const [value, end] = bigUvarint(start);
-            pos = end;
+            const [value, p] = bigUvarint(start);
+            pos = p;
             if (zigzag)
                 return Number((value >> 1n) ^ -(value & 1n));
             return Number(value);
@@ -96,114 +103,217 @@ export function decodeShapeBinary(bytes) {
             return raw % 2 === 0 ? raw / 2 : -((raw + 1) / 2);
         return raw;
     }
-    function readString() {
-        const length = uvarint();
-        if (length > bytes.length - pos)
-            truncated();
-        const text = UTF8.decode(bytes.subarray(pos, pos + length));
-        pos += length;
-        return text;
-    }
     function readTable() {
         const count = uvarint();
-        if (count > bytes.length - pos)
+        if (count > end - pos)
             throw new Error("PSW1 table count exceeds the wire");
         const table = new Array(count);
-        for (let index = 0; index < count; index++)
-            table[index] = readString();
+        for (let index = 0; index < count; index++) {
+            const length = uvarint();
+            if (length > end - pos)
+                truncated();
+            // Short ASCII table strings (keys and most values) build without a
+            // TextDecoder call: one `fromCharCode` per byte is ~2.5x faster
+            // than a decode over a subarray view.
+            if (length <= 48) {
+                let text = "";
+                let ascii = true;
+                for (let k = 0; k < length; k++) {
+                    const byte = bytes[pos + k];
+                    if (byte >= 0x80) {
+                        ascii = false;
+                        break;
+                    }
+                    text += String.fromCharCode(byte);
+                }
+                if (ascii) {
+                    pos += length;
+                    table[index] = text;
+                    continue;
+                }
+            }
+            table[index] = UTF8.decode(bytes.subarray(pos, pos + length));
+            pos += length;
+        }
         return table;
     }
     const keys = readTable();
     const strings = readTable();
     const shapeCount = uvarint();
-    if (shapeCount > bytes.length - pos) {
+    if (shapeCount > end - pos) {
         throw new Error("PSW1 shape table count exceeds the wire");
     }
-    const shapeStarts = new Int32Array(shapeCount + 1);
-    const shapeKeys = [];
+    // Each shape resolves to its key list once (instead of a flat index
+    // array + per-object range lookup), and the `__proto__` guard is a
+    // wire-level flag: a wire without that key (every PARG grammar) takes
+    // the plain member-assignment loop.
+    const shapes = new Array(shapeCount);
     for (let shape = 0; shape < shapeCount; shape++) {
-        shapeStarts[shape] = shapeKeys.length;
         const arity = uvarint();
-        if (arity > bytes.length - pos)
+        if (arity > end - pos)
             throw new Error("PSW1 shape arity exceeds the wire");
+        const shapeKeys = new Array(arity);
         for (let index = 0; index < arity; index++) {
             const keyIndex = uvarint();
             if (keyIndex >= keys.length)
                 throw new Error("PSW1 shape key out of range");
-            shapeKeys.push(keys[keyIndex]);
+            shapeKeys[index] = keys[keyIndex];
         }
+        shapes[shape] = shapeKeys;
     }
-    shapeStarts[shapeCount] = shapeKeys.length;
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    function readValue(depth) {
+    const guarded = keys.indexOf("__proto__") !== -1;
+    // The float tag's view is only built when a float is actually read.
+    let view = null;
+    const frames = [];
+    let depth = 0;
+    let result;
+    let done = false;
+    while (!done) {
         if (depth > MAX_DEPTH)
             throw new Error("PSW1 nesting too deep");
-        if (pos >= bytes.length)
+        if (pos >= end)
             truncated();
         const tag = bytes[pos++];
+        let value;
+        let pushed = false;
         switch (tag) {
             case 0x00:
-                return null;
+                value = null;
+                break;
             case 0x01:
-                return false;
+                value = false;
+                break;
             case 0x02:
-                return true;
+                value = true;
+                break;
             case 0x03:
-                return readInteger(true);
-            case 0x04:
-                return readInteger(false);
+            case 0x04: {
+                // One-byte varint fast path: the common case for line/column/
+                // offset/length values.
+                const first = bytes[pos];
+                if (first < 0x80) {
+                    pos++;
+                    value = tag === 0x03
+                        ? first % 2 === 0 ? first / 2 : -((first + 1) / 2)
+                        : first;
+                }
+                else {
+                    value = readInteger(tag === 0x03);
+                }
+                break;
+            }
             case 0x05: {
-                if (pos + 8 > bytes.length)
+                if (pos + 8 > end)
                     truncated();
-                const value = view.getFloat64(pos, true);
+                if (view === null) {
+                    view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+                }
+                value = view.getFloat64(pos, true);
                 pos += 8;
-                return value;
+                break;
             }
             case 0x06: {
-                const index = uvarint();
+                const first = bytes[pos];
+                const index = first < 0x80 ? (pos++, first) : uvarint();
                 if (index >= strings.length)
                     throw new Error("PSW1 string index out of range");
-                return strings[index];
+                value = strings[index];
+                break;
             }
             case 0x07: {
-                const length = uvarint();
-                if (length > bytes.length - pos)
+                const first = bytes[pos];
+                const length = first < 0x80 ? (pos++, first) : uvarint();
+                if (length > end - pos)
                     throw new Error("PSW1 array length exceeds the wire");
-                const items = new Array(length);
-                for (let index = 0; index < length; index++)
-                    items[index] = readValue(depth + 1);
-                return items;
+                const array = new Array(length);
+                if (length === 0) {
+                    value = array;
+                    break;
+                }
+                let frame = frames[depth];
+                if (frame === undefined) {
+                    frame = { container: array, keys: null, index: 0, length };
+                    frames.push(frame);
+                }
+                else {
+                    frame.container = array;
+                    frame.keys = null;
+                    frame.index = 0;
+                    frame.length = length;
+                }
+                depth++;
+                pushed = true;
+                break;
             }
             case 0x08: {
-                const shape = uvarint();
+                const first = bytes[pos];
+                const shape = first < 0x80 ? (pos++, first) : uvarint();
                 if (shape >= shapeCount)
                     throw new Error("PSW1 shape index out of range");
-                const start = shapeStarts[shape];
-                const end = shapeStarts[shape + 1];
+                const shapeKeys = shapes[shape];
+                const length = shapeKeys.length;
                 const object = {};
-                for (let index = start; index < end; index++) {
-                    const key = shapeKeys[index];
-                    const item = readValue(depth + 1);
-                    if (key === "__proto__") {
-                        Object.defineProperty(object, key, {
-                            value: item,
-                            enumerable: true,
-                            writable: true,
-                            configurable: true,
-                        });
-                    }
-                    else {
-                        object[key] = item;
-                    }
+                if (length === 0) {
+                    value = object;
+                    break;
                 }
-                return object;
+                let frame = frames[depth];
+                if (frame === undefined) {
+                    frame = { container: object, keys: shapeKeys, index: 0, length };
+                    frames.push(frame);
+                }
+                else {
+                    frame.container = object;
+                    frame.keys = shapeKeys;
+                    frame.index = 0;
+                    frame.length = length;
+                }
+                depth++;
+                pushed = true;
+                break;
             }
             default:
                 throw new Error(`unknown PSW1 value tag ${tag}`);
         }
+        if (pushed)
+            continue;
+        // Attach the completed value to its parent, closing every container
+        // it completes on the way up.
+        for (;;) {
+            if (depth === 0) {
+                result = value;
+                done = true;
+                break;
+            }
+            const frame = frames[depth - 1];
+            const keys = frame.keys;
+            if (keys === null) {
+                frame.container[frame.index++] = value;
+                if (frame.index < frame.length)
+                    break;
+                depth--;
+                value = frame.container;
+                continue;
+            }
+            const key = keys[frame.index++];
+            if (!guarded || key !== "__proto__") {
+                frame.container[key] = value;
+            }
+            else {
+                Object.defineProperty(frame.container, key, {
+                    value,
+                    enumerable: true,
+                    writable: true,
+                    configurable: true,
+                });
+            }
+            if (frame.index < frame.length)
+                break;
+            depth--;
+            value = frame.container;
+        }
     }
-    const value = readValue(0);
-    if (pos !== bytes.length)
+    if (pos !== end)
         throw new Error("trailing bytes after the PSW1 value");
-    return value;
+    return result;
 }

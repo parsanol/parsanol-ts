@@ -1,5 +1,24 @@
 // Shared artifact/runtime behavior; engine loading and host I/O live in entries.
 import { decodeShapeBinary } from "./shape-binary.js";
+// rs#1209: the UTF-8 byte door. A JS string reaches wasm through
+// wasm-bindgen's `&str` ABI that copies ASCII byte-by-byte in a JS loop
+// (~3 ns/char); encoding with TextEncoder into a reusable buffer and
+// passing the bytes lets the `&[u8]` ABI copy with a native memcpy.
+const UTF8_ENCODER = new TextEncoder();
+let utf8Scratch = new Uint8Array(4096);
+function utf8Input(input) {
+    const length = input.length;
+    if (utf8Scratch.length < length) {
+        utf8Scratch = new Uint8Array(Math.max(length, utf8Scratch.length * 2));
+    }
+    let result = UTF8_ENCODER.encodeInto(input, utf8Scratch);
+    if (result.read < length) {
+        // Non-ASCII text needs up to 3 bytes per UTF-16 code unit.
+        utf8Scratch = new Uint8Array(length * 3);
+        result = UTF8_ENCODER.encodeInto(input, utf8Scratch);
+    }
+    return utf8Scratch.subarray(0, result.written);
+}
 /** The packed artifact's magic (format v2): the ASCII bytes `PARGBIN1`. */
 export const PACKED_MAGIC = Uint8Array.from([0x50, 0x41, 0x52, 0x47, 0x42, 0x49, 0x4e, 0x31]);
 /** Whether `data` opens as a packed artifact (format v2). */
@@ -228,7 +247,6 @@ export class PargRuntimeCore {
     /** The native artifact handle. Replaced after an engine trap, when the
      * entry re-instantiates the wasm engine (see `isEngineTrap`). */
     artifact;
-    schema;
     renderSpec;
     entry;
     defaultEntry;
@@ -238,16 +256,22 @@ export class PargRuntimeCore {
      * existed (unverifiable, not stale). */
     sourceHash;
     compilerVersion;
-    source;
+    sourceValue;
+    sourceLazy;
     /** ruby#377 semantics fingerprint: stable across producer metadata
      * (compiler_version, unicode_tables), so gates can tell "re-baked by
      * a newer compiler" from "the grammar changed". Null for artifacts
      * baked before the field existed (parsanol >= 1.3.117 / rs 0.19.14). */
     semanticsHash;
-    /** The envelope as loaded. On a packed load it is the SMALL envelope:
-     * every member but the entries' grammar bodies, which decode on
-     * first use (`wholeEnvelope()` materializes the tree). */
+    /** The envelope as loaded. On a packed load it is the runtime envelope:
+     * every member the runtime needs at construction, without the entries'
+     * grammar bodies and without the compile-time metadata (`lint`,
+     * `source`, `docs`, `tests`) — those stay in their lazy blocks and are
+     * read through their own doors (rs#1209: `source` is fetched on first
+     * access). On a JSON load it is the whole envelope parsed from the
+     * text. */
     envelope;
+    schemaValue = null;
     whole = null;
     artifactSource;
     engine;
@@ -267,11 +291,17 @@ export class PargRuntimeCore {
         this.module = engine();
         // The JSON text is checked for the Ruby-only routing answer BEFORE
         // the engine sees it. A packed load decodes only the small envelope
-        // (no grammar body), so the same check runs on that.
+        // (no grammar body), so the same check runs on that. When the engine
+        // carries the runtime-envelope door (rs#1209) the metadata-free
+        // envelope is read directly: `smallEnvelopeJson` materializes the
+        // compile-time metadata blocks, which construction never needs.
         let parsed;
         if (packed) {
             this.artifact = loadArtifact(this.module, source);
-            parsed = JSON.parse(this.artifact.smallEnvelopeJson());
+            const runtimeEnvelope = this.artifact.runtimeEnvelopeJson;
+            parsed = JSON.parse(typeof runtimeEnvelope === "function"
+                ? runtimeEnvelope.call(this.artifact)
+                : this.artifact.smallEnvelopeJson());
         }
         else {
             parsed = JSON.parse(source);
@@ -289,7 +319,6 @@ export class PargRuntimeCore {
         }
         if (!packed)
             this.artifact = loadArtifact(this.module, source);
-        this.schema = JSON.parse(this.artifact.schema());
         this.renderSpec =
             parsed["render"] ?? {};
         // The compiler bakes default_entry: JSON key order is not preserved
@@ -297,9 +326,33 @@ export class PargRuntimeCore {
         this.defaultEntry = parsed["default_entry"] ?? null;
         this.sourceHash = parsed["source_hash"] ?? null;
         this.compilerVersion = parsed["compiler_version"] ?? null;
-        this.source = parsed["source"] ?? null;
+        this.sourceValue = parsed["source"] ?? null;
+        // The runtime envelope omits `source` (compile-time metadata): read
+        // it through the engine's `sourceText` door on first access.
+        this.sourceLazy = packed && parsed["source"] === undefined;
         this.semanticsHash = parsed["semantics_hash"] ?? null;
         this.entry = entry ?? this.defaultEntry ?? this.artifact.entryNames()[0];
+    }
+    /** The binding-requirements schema: one record per entry (`root`,
+     * `fields`, `examples`). Computed by the engine on first access: the
+     * constructor does not pay the schema call at load (rs#1209). */
+    get schema() {
+        if (this.schemaValue === null) {
+            this.schemaValue = JSON.parse(this.native(artifact => artifact.schema()));
+        }
+        return this.schemaValue;
+    }
+    /** The embedded PARG source text, or null when the artifact carries
+     * none. On a packed load it is compile-time metadata from its lazy
+     * block: read on first access (rs#1209). */
+    get source() {
+        if (this.sourceLazy) {
+            this.sourceLazy = false;
+            if (typeof this.artifact.sourceText === "function") {
+                this.sourceValue = this.native(artifact => artifact.sourceText() ?? null);
+            }
+        }
+        return this.sourceValue;
     }
     /** The wire-format family ("parsanol-tree/v2"): a shape bump requires a
      * new engine family; same-shape artifacts parse identically forever. */
@@ -356,12 +409,17 @@ export class PargRuntimeCore {
         this.module = module;
     }
     /** Parse with the native wasm engine; returns the parsanol-shape tree.
-     * When the engine exposes `parseShapeBinary` (parsanol-rs#1189) the
-     * PSW1 binary wire is decoded directly; older engines fall back to
-     * `JSON.parse` of the JSON wire. */
+     * When the engine exposes `parseShapeBinaryUtf8` (rs#1209) the input is
+     * encoded once with TextEncoder and the PSW1 binary wire is decoded
+     * directly; an engine with only `parseShapeBinary` (parsanol-rs#1189)
+     * passes the string; older engines fall back to `JSON.parse` of the
+     * JSON wire. */
     parseShape(input) {
         try {
             return this.native(artifact => {
+                if (typeof artifact.parseShapeBinaryUtf8 === "function") {
+                    return decodeShapeBinary(artifact.parseShapeBinaryUtf8(this.entry, utf8Input(input)));
+                }
                 if (typeof artifact.parseShapeBinary === "function") {
                     return decodeShapeBinary(artifact.parseShapeBinary(this.entry, input));
                 }
