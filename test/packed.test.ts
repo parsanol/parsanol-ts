@@ -85,6 +85,38 @@ describe("packed artifacts (format v2)", {
     assert.deepEqual(packed.wholeEnvelope(), reference.envelope);
   });
 
+  it("reads the metadata-free runtime envelope and the lazy source when the engine has them", () => {
+    const reference = new PargRuntime(json);
+    const packed = new PargRuntime(PargRuntime.pack(json));
+    try {
+      const hasRuntimeEnvelope =
+        typeof (packed.artifact as { runtimeEnvelopeJson?: unknown }).runtimeEnvelopeJson === "function";
+      assert.equal(
+        hasRuntimeEnvelope,
+        typeof (packed.artifact as { sourceText?: unknown }).sourceText === "function",
+        "the runtime-envelope and source doors ship together",
+      );
+      assert.equal(packed.source, reference.source, "the source door returns the embedded text");
+      assert.equal(packed.sourceHash, reference.sourceHash);
+      if (hasRuntimeEnvelope) {
+        // rs#1209: the packed construction envelope omits the compile-time
+        // metadata; the whole tree still materializes from its blocks.
+        for (const field of ["lint", "source", "docs", "tests"]) {
+          assert.equal(field in packed.envelope, false, `${field} stays in its lazy block`);
+        }
+        const entry = (packed.envelope["entries"] as Record<string, Record<string, unknown>>)["identifier"]!;
+        assert.equal(entry["root"], "identifier");
+        assert.equal("grammar" in entry, false);
+        assert.deepEqual(packed.wholeEnvelope(), reference.envelope);
+      } else {
+        assert.ok("tests" in packed.envelope, "an older engine keeps the small envelope");
+      }
+    } finally {
+      reference.dispose();
+      packed.dispose();
+    }
+  });
+
   it("packs deterministically and both loads answer the same bytes", () => {
     const bytes = PargRuntime.pack(json);
     assert.equal(isPackedArtifact(bytes), true);

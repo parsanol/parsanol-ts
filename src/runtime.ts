@@ -4,7 +4,6 @@
 //! (PargArtifactJs) — no grammar code lives in this package; the baked
 //! artifact is the contract.
 
-import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -247,6 +246,9 @@ export class PargRuntime extends PargRuntimeCore {
    * field answer false — unverifiable rather than fresh. */
   compiledFrom(source: string): boolean {
     if (this.sourceHash === null) return false;
+    // Node's crypto module is loaded on first use: importing it costs
+    // about half of the runtime module's cold import time (rs#1209).
+    const { createHash } = require("node:crypto") as typeof import("node:crypto");
     return this.sourceHash === createHash("sha256").update(source).digest("hex");
   }
 

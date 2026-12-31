@@ -152,7 +152,6 @@ export declare class PargRuntimeCore {
     /** The native artifact handle. Replaced after an engine trap, when the
      * entry re-instantiates the wasm engine (see `isEngineTrap`). */
     artifact: PargArtifactJs;
-    readonly schema: Schema;
     readonly renderSpec: Record<string, RenderSegment[]>;
     readonly entry: string;
     readonly defaultEntry: string | null;
@@ -162,16 +161,22 @@ export declare class PargRuntimeCore {
      * existed (unverifiable, not stale). */
     readonly sourceHash: string | null;
     readonly compilerVersion: string | null;
-    readonly source: string | null;
+    private sourceValue;
+    private sourceLazy;
     /** ruby#377 semantics fingerprint: stable across producer metadata
      * (compiler_version, unicode_tables), so gates can tell "re-baked by
      * a newer compiler" from "the grammar changed". Null for artifacts
      * baked before the field existed (parsanol >= 1.3.117 / rs 0.19.14). */
     readonly semanticsHash: string | null;
-    /** The envelope as loaded. On a packed load it is the SMALL envelope:
-     * every member but the entries' grammar bodies, which decode on
-     * first use (`wholeEnvelope()` materializes the tree). */
+    /** The envelope as loaded. On a packed load it is the runtime envelope:
+     * every member the runtime needs at construction, without the entries'
+     * grammar bodies and without the compile-time metadata (`lint`,
+     * `source`, `docs`, `tests`) — those stay in their lazy blocks and are
+     * read through their own doors (rs#1209: `source` is fetched on first
+     * access). On a JSON load it is the whole envelope parsed from the
+     * text. */
     readonly envelope: Record<string, unknown>;
+    private schemaValue;
     private whole;
     private readonly artifactSource;
     private readonly engine;
@@ -180,6 +185,14 @@ export declare class PargRuntimeCore {
     /** `resetEngine` drops a trapped engine so the next `engine()` call
      * instantiates a fresh one; entries without it keep the old behavior. */
     constructor(source: ArtifactSource, entry: string | undefined, engine: () => WasmModule, resetEngine?: (engine: WasmModule) => void);
+    /** The binding-requirements schema: one record per entry (`root`,
+     * `fields`, `examples`). Computed by the engine on first access: the
+     * constructor does not pay the schema call at load (rs#1209). */
+    get schema(): Schema;
+    /** The embedded PARG source text, or null when the artifact carries
+     * none. On a packed load it is compile-time metadata from its lazy
+     * block: read on first access (rs#1209). */
+    get source(): string | null;
     /** The wire-format family ("parsanol-tree/v2"): a shape bump requires a
      * new engine family; same-shape artifacts parse identically forever. */
     get shape(): string | null;
@@ -202,9 +215,11 @@ export declare class PargRuntimeCore {
      * the dropped instance and is not freed through it. */
     private rebind;
     /** Parse with the native wasm engine; returns the parsanol-shape tree.
-     * When the engine exposes `parseShapeBinary` (parsanol-rs#1189) the
-     * PSW1 binary wire is decoded directly; older engines fall back to
-     * `JSON.parse` of the JSON wire. */
+     * When the engine exposes `parseShapeBinaryUtf8` (rs#1209) the input is
+     * encoded once with TextEncoder and the PSW1 binary wire is decoded
+     * directly; an engine with only `parseShapeBinary` (parsanol-rs#1189)
+     * passes the string; older engines fall back to `JSON.parse` of the
+     * JSON wire. */
     parseShape(input: string): unknown;
     /** Structured parse diagnostic (rs#1010): `{ ok: true, shape }` on
      * acceptance; `{ ok: false, diagnostic }` — code, offset, line, column,
