@@ -1,7 +1,7 @@
 # Receipt: wasm small-document fixed overhead and cold start — parsanol 1.8.420 (engine 1.8.42, rs#1209) vs web-tree-sitter (wasm)
 
 **Date:** 2026-12-31
-**Refs:** parsanol/parsanol-rs#1209 (issue), parsanol/parsanol-rs#1221 (engine: small-document fixed overhead and cold start, released in 1.8.42), parsanol/parsanol-ts#196 (runtime wiring; the release-commit rebuild of both wasm tiers), candidate receipt [2026-12-31-wasm-small-doc-cold-start.md](2026-12-31-wasm-small-doc-cold-start.md), prior released receipt [2026-12-31-wasm-shape-binary-1-8-40.md](2026-12-31-wasm-shape-binary-1-8-40.md), engine receipt [`benchmarks/sota/results/2026-12-31-wasm-small-doc-cold-start.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/sota/results/2026-12-31-wasm-small-doc-cold-start.md), release-ride receipt [2026-12-31-wasm-incremental-1-8-42.md](2026-12-31-wasm-incremental-1-8-42.md) (same released vendor, incremental axis)
+**Refs:** parsanol/parsanol-rs#1209 (issue), parsanol/parsanol-rs#1221 (engine: small-document fixed overhead and cold start, released in 1.8.42), parsanol/parsanol-ts#196 (runtime wiring; the release-commit rebuild of both wasm tiers), candidate receipt [2026-12-31-wasm-small-doc-cold-start.md](2026-12-31-wasm-small-doc-cold-start.md), prior released receipt [2026-12-31-wasm-shape-binary-1-8-40.md](2026-12-31-wasm-shape-binary-1-8-40.md), engine receipt [`benchmarks/published/results/2026-12-31-wasm-small-doc-cold-start.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/published/results/2026-12-31-wasm-small-doc-cold-start.md), release-ride receipt [2026-12-31-wasm-incremental-1-8-42.md](2026-12-31-wasm-incremental-1-8-42.md) (same released vendor, incremental axis)
 **Runner:** [`bench/wasm-headtohead.mjs`](../bench/wasm-headtohead.mjs) (`npm run bench:wasm`)
 **Capture:** `node bench/wasm-headtohead.mjs --json <path>`, full mode, exit 0, all checks passed (UTC 2026-12-31T18:27:28Z–18:32:33Z; host load see the disclosure below).
 
@@ -41,7 +41,7 @@ against the quiet/candidate captures:
 | web-tree-sitter | npm `web-tree-sitter` 0.27.3; `web-tree-sitter.wasm` 212,756 B, sha256 `b64cf74c14a04c90fd4fc8a343632fd25a29ef9d91ae0ada0fe3eaf80cdcd658` |
 | JSON grammar wasm | npm `tree-sitter-json` 0.24.8, `tree-sitter-json.wasm` 5,596 B, sha256 `d2119fb98d5912719b13f9458574f8608d2d29dfbe45f6be1f860ea1fe2a2405` |
 | parsanol artifact | `test/fixtures/constrain_json.json` (grammar `Json`, entry `main`), 8,815 B, sha256 `b9aa16da1484a2bf8d62d76848364df1628c438bb312d5292bb9b8df1220a833`; packed with `PargRuntime.pack` to `.pargc` 12,795 B |
-| corpus | 4 documents, 447,801 B, the shared `package-lock.json` corpus: doc0.json 13,290 B, doc1.json 281,181 B, doc2.json 1,507 B, doc3.json 151,823 B — byte-identical to `parsanol-rs` `benchmarks/sota/corpora/json` |
+| corpus | 4 documents, 447,801 B, the shared `package-lock.json` corpus: doc0.json 13,290 B, doc1.json 281,181 B, doc2.json 1,507 B, doc3.json 151,823 B — byte-identical to `parsanol-rs` `benchmarks/published/corpora/json` |
 | load average | start `204.28 220.88 253.93`; end `183.60 202.91 236.10` (busy shared host; disclose wall) |
 
 ## What changed since the 1.8.400 baseline
@@ -181,4 +181,4 @@ larger now (~6 ms). The two remaining structural terms:
   231.2 / 236.0; identity 200/200 trees both docs, sampled PSW1 wires
   21/21 and 9/9 byte-identical, fast-path splice 200/200).
 
-**Receipts:** this one (released-vendor, rs#1209); candidate [2026-12-31-wasm-small-doc-cold-start.md](2026-12-31-wasm-small-doc-cold-start.md); engine [`benchmarks/sota/results/2026-12-31-wasm-small-doc-cold-start.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/sota/results/2026-12-31-wasm-small-doc-cold-start.md); release-ride [2026-12-31-wasm-incremental-1-8-42.md](2026-12-31-wasm-incremental-1-8-42.md).
+**Receipts:** this one (released-vendor, rs#1209); candidate [2026-12-31-wasm-small-doc-cold-start.md](2026-12-31-wasm-small-doc-cold-start.md); engine [`benchmarks/published/results/2026-12-31-wasm-small-doc-cold-start.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/published/results/2026-12-31-wasm-small-doc-cold-start.md); release-ride [2026-12-31-wasm-incremental-1-8-42.md](2026-12-31-wasm-incremental-1-8-42.md).

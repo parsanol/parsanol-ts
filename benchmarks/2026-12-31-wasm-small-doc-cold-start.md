@@ -1,7 +1,7 @@
 # Candidate receipt: wasm small-document fixed overhead and cold start (rs#1209)
 
 **Date:** 2026-12-31
-**Refs:** parsanol/parsanol-rs#1209 (issue), parsanol/parsanol-rs#1214 (SOTA 2028 fifth edition umbrella), parsanol-ts PR for rs#1209 (runtime: UTF-8 byte door, runtime envelope, lazy source/schema, lazy `node:crypto`, unified PSW1 decoder), engine PR in parsanol/parsanol-rs (branch `perf/rs-1209-wasm-small-cold` on base `f50ecf98`), prior receipt [2026-12-31-wasm-shape-binary-1-8-40.md](2026-12-31-wasm-shape-binary-1-8-40.md), engine receipt [`benchmarks/sota/results/2026-12-31-wasm-small-doc-cold-start.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/sota/results/2026-12-31-wasm-small-doc-cold-start.md)
+**Refs:** parsanol/parsanol-rs#1209 (issue), parsanol/parsanol-rs#1214 (SOTA 2028 fifth edition umbrella), parsanol-ts PR for rs#1209 (runtime: UTF-8 byte door, runtime envelope, lazy source/schema, lazy `node:crypto`, unified PSW1 decoder), engine PR in parsanol/parsanol-rs (branch `perf/rs-1209-wasm-small-cold` on base `f50ecf98`), prior receipt [2026-12-31-wasm-shape-binary-1-8-40.md](2026-12-31-wasm-shape-binary-1-8-40.md), engine receipt [`benchmarks/published/results/2026-12-31-wasm-small-doc-cold-start.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/published/results/2026-12-31-wasm-small-doc-cold-start.md)
 **Runner:** [`bench/wasm-headtohead.mjs`](../bench/wasm-headtohead.mjs) (`npm run bench:wasm`)
 **Capture:** `node bench/wasm-headtohead.mjs --json <path>`, full mode, exit 0, all checks passed; candidate capture UTC 2026-12-31T10:31Z on a scratch copy of this worktree carrying the TS changes in `dist/` and the rs#1209 candidate wasm in `vendor/`.
 
