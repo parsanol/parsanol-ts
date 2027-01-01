@@ -16,9 +16,9 @@
 | parsanol wasm | `vendor/parsanol-wasm/parsanol_bg.wasm`, 4,205,541 B, sha256 `5a646534…527d28` (identical to the web build `vendor/parsanol-web/parsanol_bg.wasm`) |
 | web-tree-sitter | npm `web-tree-sitter` 0.27.3; `web-tree-sitter.wasm` 212,756 B, sha256 `b64cf74c…dcd658` |
 | JSON grammar wasm | npm `tree-sitter-json` 0.24.8 (official grammar package), `tree-sitter-json.wasm` 5,596 B, sha256 `d2119fb9…e2a2405` (language ABI 14) |
-| parsanol artifact | `test/fixtures/constrain_json.json` (grammar `Json`, entry `main`), 8,815 B, sha256 `b9aa16da…20a833` — byte-identical checksum to `parsanol-rs` `benchmarks/sota/json-artifact.json`; packed with `PargRuntime.pack` to `.pargc` 12,795 B |
-| corpus | 4 documents, 447,801 B, the shared `package-lock.json` corpus below — byte-identical to `parsanol-rs` `benchmarks/sota/corpora/json` (hashes match the rs receipt prefixes) |
-| edit traces | `doc0-trace.json` and `doc3-trace.json`, 200 validity-preserving edits each, byte-identical to the rs#528 traces (`benchmarks/sota/corpora/traces`) |
+| parsanol artifact | `test/fixtures/constrain_json.json` (grammar `Json`, entry `main`), 8,815 B, sha256 `b9aa16da…20a833` — byte-identical checksum to `parsanol-rs` `benchmarks/published/json-artifact.json`; packed with `PargRuntime.pack` to `.pargc` 12,795 B |
+| corpus | 4 documents, 447,801 B, the shared `package-lock.json` corpus below — byte-identical to `parsanol-rs` `benchmarks/published/corpora/json` (hashes match the rs receipt prefixes) |
+| edit traces | `doc0-trace.json` and `doc3-trace.json`, 200 validity-preserving edits each, byte-identical to the rs#528 traces (`benchmarks/published/corpora/traces`) |
 | load average during capture | start `128.70 146.05 155.89`; after load `125.33 143.02 154.32`; after raw parse `119.87 133.55 148.65`; end `109.99 123.82 141.95` |
 
 Corpus:

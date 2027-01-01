@@ -1,7 +1,7 @@
 # Receipt: wasm incremental parse session — parsanol 1.8.420 (engine 1.8.42, rs#1208) vs web-tree-sitter (wasm)
 
 **Date:** 2026-12-31
-**Refs:** parsanol/parsanol-rs#1208 (issue), parsanol/parsanol-rs#1218 (engine: edit-aware parse session through the wasm binding, released in 1.8.42), parsanol/parsanol-ts#195 (issue), parsanol/parsanol-ts#197 (runtime wiring; the release-commit rebuild of both wasm tiers), prior receipt [2026-12-31-wasm-shape-binary-1-8-40.md](2026-12-31-wasm-shape-binary-1-8-40.md), parsanol-rs receipt [`benchmarks/sota/results/2026-12-31-wasm-incremental-session.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/sota/results/2026-12-31-wasm-incremental-session.md)
+**Refs:** parsanol/parsanol-rs#1208 (issue), parsanol/parsanol-rs#1218 (engine: edit-aware parse session through the wasm binding, released in 1.8.42), parsanol/parsanol-ts#195 (issue), parsanol/parsanol-ts#197 (runtime wiring; the release-commit rebuild of both wasm tiers), prior receipt [2026-12-31-wasm-shape-binary-1-8-40.md](2026-12-31-wasm-shape-binary-1-8-40.md), parsanol-rs receipt [`benchmarks/published/results/2026-12-31-wasm-incremental-session.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/published/results/2026-12-31-wasm-incremental-session.md)
 **Runner:** [`bench/wasm-headtohead.mjs`](../bench/wasm-headtohead.mjs) (`npm run bench:wasm`)
 **Capture:** `node bench/wasm-headtohead.mjs --json <path>`, full mode, exit 0, all checks passed (UTC 2026-12-31T15:42Z; host load 233–241).
 
@@ -21,7 +21,7 @@ exposes the engine's edit-aware parse session.
 | web-tree-sitter | npm `web-tree-sitter` 0.27.3; `web-tree-sitter.wasm` 212,756 B, sha256 `b64cf74c14a04c90fd4fc8a343632fd25a29ef9d91ae0ada0fe3eaf80cdcd658` |
 | JSON grammar wasm | npm `tree-sitter-json` 0.24.8, `tree-sitter-json.wasm` 5,596 B, sha256 `d2119fb98d5912719b13f9458574f8608d2d29dfbe45f6be1f860ea1fe2a2405` |
 | parsanol artifact | `test/fixtures/constrain_json.json` (grammar `Json`, entry `main`), 8,815 B, sha256 `b9aa16da1484a2bf8d62d76848364df1628c438bb312d5292bb9b8df1220a833`; packed with `PargRuntime.pack` to `.pargc` 12,795 B |
-| corpus | 4 documents, 447,801 B, the shared `package-lock.json` corpus: doc0.json 13,290 B, doc1.json 281,181 B, doc2.json 1,507 B, doc3.json 151,823 B — byte-identical to `parsanol-rs` `benchmarks/sota/corpora/json` |
+| corpus | 4 documents, 447,801 B, the shared `package-lock.json` corpus: doc0.json 13,290 B, doc1.json 281,181 B, doc2.json 1,507 B, doc3.json 151,823 B — byte-identical to `parsanol-rs` `benchmarks/published/corpora/json` |
 | edit traces | `doc0-trace.json` and `doc3-trace.json`, 200 validity-preserving edits each, byte-identical to the rs#528 traces |
 | load average | start `233.71 231.32 243.81`; end `240.71 235.55 242.56` (busy shared host; wall clocks carry heavy stalls, so CPU p50 and the same-session ratio are the load-immune comparators) |
 
@@ -133,7 +133,7 @@ about a fresh parse's wire — 818 µs CPU p50 doc0, 8.62 ms doc3 — because
 tree-sitter's `Tree` is a lazy handle over its nodes while parsanol's
 `parseShape()` returns the materialized shape value tree. A lazy shape
 handle or incremental wire splice is out of scope here; the engine receipt
-(`parsanol-rs` `benchmarks/sota/results/2026-12-31-wasm-incremental-session.md`)
+(`parsanol-rs` `benchmarks/published/results/2026-12-31-wasm-incremental-session.md`)
 carries the native keystroke-lane numbers.
 
 ## Verdict

@@ -1,7 +1,7 @@
 # Receipt: wasm shape binary lane — parsanol 1.8.400 (engine 1.8.40, rs#1189) vs web-tree-sitter (wasm)
 
 **Date:** 2026-12-31
-**Refs:** parsanol/parsanol-rs#1189 (issue), parsanol/parsanol-rs#1194 (engine: direct AST shape wires, released in 1.8.40), parsanol/parsanol-ts#191 (PSW1 decoder; `PargRuntime.parseShape` reads `parseShapeBinary` when the engine exposes it), parsanol/parsanol-ts#192 (1.8.400 ride), parsanol/parsanol-ts#193 (1.8.410 ride, re-check below), parsanol-rs receipt [`benchmarks/sota/results/2026-12-31-wasm-shape-materialization.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/sota/results/2026-12-31-wasm-shape-materialization.md), prior receipt [2026-12-31-wasm-raw-parse-1-8-39.md](2026-12-31-wasm-raw-parse-1-8-39.md)
+**Refs:** parsanol/parsanol-rs#1189 (issue), parsanol/parsanol-rs#1194 (engine: direct AST shape wires, released in 1.8.40), parsanol/parsanol-ts#191 (PSW1 decoder; `PargRuntime.parseShape` reads `parseShapeBinary` when the engine exposes it), parsanol/parsanol-ts#192 (1.8.400 ride), parsanol/parsanol-ts#193 (1.8.410 ride, re-check below), parsanol-rs receipt [`benchmarks/published/results/2026-12-31-wasm-shape-materialization.md`](https://github.com/parsanol/parsanol-rs/blob/main/benchmarks/published/results/2026-12-31-wasm-shape-materialization.md), prior receipt [2026-12-31-wasm-raw-parse-1-8-39.md](2026-12-31-wasm-raw-parse-1-8-39.md)
 **Runner:** [`bench/wasm-headtohead.mjs`](../bench/wasm-headtohead.mjs) (`npm run bench:wasm`)
 **Capture:** `node bench/wasm-headtohead.mjs --json <path>`, full mode, exit 0, all checks passed; 1.8.400 capture UTC 2026-12-30T22:34Z (local 2026-12-31 06:34 HKT), 1.8.410 capture UTC 2026-12-31T02:20Z.
 
@@ -24,7 +24,7 @@ parsanol-rs receipt above; the vendored wasm code is the same rs#1194 code.
 | web-tree-sitter | npm `web-tree-sitter` 0.27.3; `web-tree-sitter.wasm` 212,756 B, sha256 `b64cf74c14a04c90fd4fc8a343632fd25a29ef9d91ae0ada0fe3eaf80cdcd658` |
 | JSON grammar wasm | npm `tree-sitter-json` 0.24.8, `tree-sitter-json.wasm` 5,596 B, sha256 `d2119fb98d5912719b13f9458574f8608d2d29dfbe45f6be1f860ea1fe2a2405` |
 | parsanol artifact | `test/fixtures/constrain_json.json` (grammar `Json`, entry `main`), 8,815 B, sha256 `b9aa16da1484a2bf8d62d76848364df1628c438bb312d5292bb9b8df1220a833`; packed with `PargRuntime.pack` to `.pargc` 12,795 B |
-| corpus | 4 documents, 447,801 B, the shared `package-lock.json` corpus: doc0.json 13,290 B, doc1.json 281,181 B, doc2.json 1,507 B, doc3.json 151,823 B — byte-identical to `parsanol-rs` `benchmarks/sota/corpora/json` |
+| corpus | 4 documents, 447,801 B, the shared `package-lock.json` corpus: doc0.json 13,290 B, doc1.json 281,181 B, doc2.json 1,507 B, doc3.json 151,823 B — byte-identical to `parsanol-rs` `benchmarks/published/corpora/json` |
 | edit traces | `doc0-trace.json` and `doc3-trace.json`, 200 validity-preserving edits each, byte-identical to the rs#528 traces |
 | load average, 1.8.400 capture | start `18.88 20.87 20.37`; after load `18.88 20.87 20.37`; after raw parse `18.88 20.87 20.37`; after incremental `19.72 21.00 20.43`; end `19.72 21.00 20.43` |
 | load average, 1.8.410 re-check | start `65.13 54.88 67.49`; end `68.47 56.50 67.71` (busy host; the re-check compares minima, see below) |
