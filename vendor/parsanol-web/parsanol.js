@@ -329,7 +329,7 @@ export class PargArtifactJs {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
-     * Best-effort recovery (TODO.sota/1): success returns
+     * Best-effort recovery: success returns
      * `{"ok": true, "shape": ...}`; failure returns
      * `{"ok": false, "captures": ..., "error": ..., "consumed_upto"}`.
      * @param {string} entry
@@ -1004,6 +1004,34 @@ export function exportText(envelope_json, format) {
 }
 
 /**
+ * Lower a JSON Schema (JSON text) to a checksummed PARG artifact (JSON
+ * text): the browser-side MaskBench front door (rs#1227). A construct
+ * outside the exact subset rejects naming the construct.
+ * @param {string} schema_json
+ * @returns {string}
+ */
+export function jsonschemaToParg(schema_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(schema_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.jsonschemaToParg(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Verify a JSON artifact with the JSON load's own tiers, then pack it
  * (format v2). The bytes load through `packedArtifactFromBytes` and
  * `wasmParserFromPackedArtifact`.
@@ -1036,6 +1064,33 @@ export function packedArtifactFromBytes(bytes) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return PargArtifactJs.__wrap(ret[0]);
+}
+
+/**
+ * Lower a regex (full-match semantics) to a checksummed PARG artifact
+ * (JSON text).
+ * @param {string} pattern
+ * @returns {string}
+ */
+export function regexToParg(pattern) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(pattern, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.regexToParg(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
 }
 
 /**

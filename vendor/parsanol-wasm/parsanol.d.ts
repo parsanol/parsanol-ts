@@ -107,7 +107,7 @@ export class PargArtifactJs {
      */
     parseShapeDiagnostic(entry: string, input: string): string;
     /**
-     * Best-effort recovery (TODO.sota/1): success returns
+     * Best-effort recovery: success returns
      * `{"ok": true, "shape": ...}`; failure returns
      * `{"ok": false, "captures": ..., "error": ..., "consumed_upto"}`.
      */
@@ -352,6 +352,13 @@ export function compileSource(source: string): string;
 export function exportText(envelope_json: string, format: string): string;
 
 /**
+ * Lower a JSON Schema (JSON text) to a checksummed PARG artifact (JSON
+ * text): the browser-side MaskBench front door (rs#1227). A construct
+ * outside the exact subset rejects naming the construct.
+ */
+export function jsonschemaToParg(schema_json: string): string;
+
+/**
  * Verify a JSON artifact with the JSON load's own tiers, then pack it
  * (format v2). The bytes load through `packedArtifactFromBytes` and
  * `wasmParserFromPackedArtifact`.
@@ -363,6 +370,12 @@ export function packArtifact(artifact_json: string): Uint8Array;
  * `packArtifact` produced. An entry's grammar decodes on its first use.
  */
 export function packedArtifactFromBytes(bytes: Uint8Array | number[]): PargArtifactJs;
+
+/**
+ * Lower a regex (full-match semantics) to a checksummed PARG artifact
+ * (JSON text).
+ */
+export function regexToParg(pattern: string): string;
 
 /**
  * The reverse writer: a value map (`values_json`) rendered through the

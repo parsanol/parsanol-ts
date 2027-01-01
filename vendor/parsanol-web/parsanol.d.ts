@@ -107,7 +107,7 @@ export class PargArtifactJs {
      */
     parseShapeDiagnostic(entry: string, input: string): string;
     /**
-     * Best-effort recovery (TODO.sota/1): success returns
+     * Best-effort recovery: success returns
      * `{"ok": true, "shape": ...}`; failure returns
      * `{"ok": false, "captures": ..., "error": ..., "consumed_upto"}`.
      */
@@ -352,6 +352,13 @@ export function compileSource(source: string): string;
 export function exportText(envelope_json: string, format: string): string;
 
 /**
+ * Lower a JSON Schema (JSON text) to a checksummed PARG artifact (JSON
+ * text): the browser-side MaskBench front door (rs#1227). A construct
+ * outside the exact subset rejects naming the construct.
+ */
+export function jsonschemaToParg(schema_json: string): string;
+
+/**
  * Verify a JSON artifact with the JSON load's own tiers, then pack it
  * (format v2). The bytes load through `packedArtifactFromBytes` and
  * `wasmParserFromPackedArtifact`.
@@ -363,6 +370,12 @@ export function packArtifact(artifact_json: string): Uint8Array;
  * `packArtifact` produced. An entry's grammar decodes on its first use.
  */
 export function packedArtifactFromBytes(bytes: Uint8Array | number[]): PargArtifactJs;
+
+/**
+ * Lower a regex (full-match semantics) to a checksummed PARG artifact
+ * (JSON text).
+ */
+export function regexToParg(pattern: string): string;
 
 /**
  * The reverse writer: a value map (`values_json`) rendered through the
@@ -400,6 +413,45 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_pargartifactjs_free: (a: number, b: number) => void;
+    readonly __wbg_pargsessionjs_free: (a: number, b: number) => void;
+    readonly __wbg_wasmparser_free: (a: number, b: number) => void;
+    readonly canonicalJson: (a: number, b: number) => [number, number, number, number];
+    readonly canonicalSha256: (a: number, b: number) => [number, number, number, number];
+    readonly compileSource: (a: number, b: number) => [number, number, number, number];
+    readonly exportText: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly jsonschemaToParg: (a: number, b: number) => [number, number, number, number];
+    readonly packArtifact: (a: number, b: number) => [number, number, number, number];
+    readonly packedArtifactFromBytes: (a: number, b: number) => [number, number, number];
+    readonly pargartifactjs_applyBindings: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly pargartifactjs_applyBindingsArtifact: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly pargartifactjs_entryNames: (a: number) => [number, number];
+    readonly pargartifactjs_envelopeJson: (a: number) => [number, number];
+    readonly pargartifactjs_export: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly pargartifactjs_from_bytes: (a: number, b: number) => [number, number, number];
+    readonly pargartifactjs_generate: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly pargartifactjs_new: (a: number, b: number) => [number, number, number];
+    readonly pargartifactjs_openSession: (a: number, b: number, c: number) => [number, number, number];
+    readonly pargartifactjs_parseAndBind: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly pargartifactjs_parseShape: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly pargartifactjs_parseShapeBinary: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly pargartifactjs_parseShapeBinaryUtf8: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly pargartifactjs_parseShapeDiagnostic: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly pargartifactjs_parseShapeRecovering: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly pargartifactjs_parseShapeWithCallDepth: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly pargartifactjs_parseShapeWithCompatibility: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly pargartifactjs_parseShapeWithReporter: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly pargartifactjs_runTests: (a: number) => [number, number, number];
+    readonly pargartifactjs_runtimeEnvelopeJson: (a: number) => [number, number];
+    readonly pargartifactjs_schema: (a: number) => [number, number, number];
+    readonly pargartifactjs_schemaTypescript: (a: number) => [number, number, number];
+    readonly pargartifactjs_semanticsHash: (a: number) => any;
+    readonly pargartifactjs_smallEnvelopeJson: (a: number) => [number, number];
+    readonly pargartifactjs_sourceText: (a: number) => [number, number];
+    readonly pargsessionjs_edit: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly pargsessionjs_parseShape: (a: number) => [number, number, number];
+    readonly pargsessionjs_parseShapeBinary: (a: number) => [number, number, number, number];
+    readonly pargsessionjs_stats: (a: number) => any;
     readonly parsanol_c_last_error: () => number;
     readonly parsanol_c_last_failure: () => number;
     readonly parsanol_c_parse: (a: bigint, b: number, c: number, d: number) => number;
@@ -416,6 +468,8 @@ export interface InitOutput {
     readonly parsanol_grammar_new: (a: number) => number;
     readonly parsanol_grammar_new_with_error: (a: number, b: number) => number;
     readonly parsanol_grammar_root: (a: number) => number;
+    readonly parsanol_jsonschema_to_parg: (a: number) => number;
+    readonly parsanol_mask_accepting: (a: number) => number;
     readonly parsanol_mask_advance_forced_into: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly parsanol_mask_advance_into: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly parsanol_mask_free: (a: number) => void;
@@ -456,52 +510,14 @@ export interface InitOutput {
     readonly parsanol_parse: (a: number, b: number, c: number) => number;
     readonly parsanol_parse_end_pos: (a: number, b: number) => number;
     readonly parsanol_parse_simple: (a: number, b: number) => number;
+    readonly parsanol_regex_to_parg: (a: number) => number;
     readonly parsanol_result_ast_json: (a: number) => number;
     readonly parsanol_result_end_pos: (a: number) => number;
     readonly parsanol_result_error: (a: number) => number;
     readonly parsanol_result_free: (a: number) => void;
     readonly parsanol_result_success: (a: number) => number;
     readonly parsanol_version: () => number;
-    readonly parsanol_string_free: (a: number) => void;
-    readonly parsanol_parg_pack_free: (a: number, b: number) => void;
-    readonly __wbg_pargartifactjs_free: (a: number, b: number) => void;
-    readonly __wbg_pargsessionjs_free: (a: number, b: number) => void;
-    readonly __wbg_wasmparser_free: (a: number, b: number) => void;
-    readonly canonicalJson: (a: number, b: number) => [number, number, number, number];
-    readonly canonicalSha256: (a: number, b: number) => [number, number, number, number];
-    readonly compileSource: (a: number, b: number) => [number, number, number, number];
-    readonly exportText: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly packArtifact: (a: number, b: number) => [number, number, number, number];
-    readonly packedArtifactFromBytes: (a: number, b: number) => [number, number, number];
-    readonly pargartifactjs_applyBindings: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly pargartifactjs_applyBindingsArtifact: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
-    readonly pargartifactjs_entryNames: (a: number) => [number, number];
-    readonly pargartifactjs_envelopeJson: (a: number) => [number, number];
-    readonly pargartifactjs_export: (a: number, b: number, c: number, d: number) => [number, number, number];
-    readonly pargartifactjs_from_bytes: (a: number, b: number) => [number, number, number];
-    readonly pargartifactjs_generate: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly pargartifactjs_new: (a: number, b: number) => [number, number, number];
-    readonly pargartifactjs_openSession: (a: number, b: number, c: number) => [number, number, number];
-    readonly pargartifactjs_parseAndBind: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly pargartifactjs_parseShape: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly pargartifactjs_parseShapeBinary: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
-    readonly pargartifactjs_parseShapeBinaryUtf8: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
-    readonly pargartifactjs_parseShapeDiagnostic: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly pargartifactjs_parseShapeRecovering: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly pargartifactjs_parseShapeWithCallDepth: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
-    readonly pargartifactjs_parseShapeWithCompatibility: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
-    readonly pargartifactjs_parseShapeWithReporter: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
-    readonly pargartifactjs_runTests: (a: number) => [number, number, number];
-    readonly pargartifactjs_runtimeEnvelopeJson: (a: number) => [number, number];
-    readonly pargartifactjs_schema: (a: number) => [number, number, number];
-    readonly pargartifactjs_schemaTypescript: (a: number) => [number, number, number];
-    readonly pargartifactjs_semanticsHash: (a: number) => any;
-    readonly pargartifactjs_smallEnvelopeJson: (a: number) => [number, number];
-    readonly pargartifactjs_sourceText: (a: number) => [number, number];
-    readonly pargsessionjs_edit: (a: number, b: number, c: number, d: number, e: number) => [number, number];
-    readonly pargsessionjs_parseShape: (a: number) => [number, number, number];
-    readonly pargsessionjs_parseShapeBinary: (a: number) => [number, number, number, number];
-    readonly pargsessionjs_stats: (a: number) => any;
+    readonly regexToParg: (a: number, b: number) => [number, number, number, number];
     readonly renderTemplates: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly setPanicHook: () => void;
     readonly wasmParserFromPackedArtifact: (a: number, b: number, c: number, d: number) => [number, number, number];
@@ -510,6 +526,8 @@ export interface InitOutput {
     readonly wasmparser_new: (a: number, b: number) => [number, number, number];
     readonly wasmparser_parse: (a: number, b: number, c: number) => [number, number, number];
     readonly wasmparser_parse_flat: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly parsanol_string_free: (a: number) => void;
+    readonly parsanol_parg_pack_free: (a: number, b: number) => void;
     readonly wasmparser_parse_json: (a: number, b: number, c: number) => [number, number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
